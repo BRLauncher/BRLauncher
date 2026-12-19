@@ -1,0 +1,563 @@
+============================================================
+ BRLauncher — Launcher do GTA VI via VODKA
+============================================================
+
+COMO USAR
+  1. Abra BRLauncher.exe
+  2. Clique em ESCANEAR PC (canto de PERFIS RÁPIDOS) para o launcher ler o hardware
+     e adotar sozinho o melhor perfil e as opções de lançamento — ou escolha um
+     perfil manualmente em PERFIS RÁPIDOS
+  3. Clique em JOGAR: abre a seleção — JOGAR AGORA (inicia direto) ou
+     CARREGAR SHADERS E JOGAR nos modos Rápido, Balanceado ou Completo
+  4. Ao lado do JOGAR: ATUALIZAR verifica/instala atualizações do BRLauncher
+     e do runtime VODKA; CARREGAR SHADERS prepara os shaders sem abrir o jogo
+  5. Configurações → Pasta do jogo (build) e Pasta do executável (early_xmas):
+     pode apontar para a pasta baixada (ex.: Downloads\hJ0loApXBB5IUcZWBQhK) que
+     o BRLauncher resolve a build, localiza o early_xmas sozinho (campo vazio =
+     detectar) e junta as duas pastas antes de jogar — ver a seção
+     "JUNÇÃO BUILD + EARLY_XMAS" no fim deste arquivo
+
+ESCANEAR PC (configuração automática)
+  Lê GPU/VRAM e driver (nvidia-smi ou registro do Windows), RAM, CPU/threads,
+  resolução nativa da tela, pagefile, HAGS e se o modelo DLSS 5 (NR) está instalado.
+  Com base nisso escolhe o perfil:
+    VRAM >= 22 GB e RAM >= 30 GB ............ Máximo (DLSS 5)
+    VRAM >= 14 GB e RAM >= 24 GB ............ Qualidade (DLSS 5)
+    VRAM >= 9,5 GB .......................... Equilibrado
+    VRAM >= 6,5 GB .......................... Desempenho
+    RAM <= 12 GB / VRAM < 6 GB / <= 4 threads  PC Fraco
+  Também define o lançamento: RT hardware quando há suporte e VRAM >= 9,5 GB
+  (senão off), console Series X (Series S no PC Fraco ou RAM < 16 GB),
+  resolução nativa do monitor (1920x1080 no PC Fraco) e ultrawide conforme a tela.
+  Em placas AMD/Intel ou sem o modelo NR, troca o upscaler/gerador para FSR/XeSS
+  e desliga o Neural Rendering. Antes de aplicar, salva backup em Backups\.
+  O resultado fica salvo em Dados\config.json e aparece ao reabrir o launcher;
+  passe o mouse sobre o texto para ver GPU, CPU, RAM, tela, ajustes e avisos.
+
+PASTAS (tudo fica dentro desta pasta)
+  Dados\      config.json — caminhos do jogo/VODKA e opções de lançamento
+  Perfis\     um .ini pronto para cada perfil, recriado a cada abertura.
+              Para usar sem o launcher, copie o arquivo sobre o settings.ini do VODKA:
+              %APPDATA%\app.skuza.vodka\data\7952987A\settings.ini
+  Backups\    backup automático do settings.ini antes de aplicar um perfil
+              (mantém os 20 mais recentes). Volante-Antigo-2026-12-17\ guarda
+              os arquivos antigos de volante removidos nesta revisão.
+
+VOLANTE — WHEEL BRIDGE ORIGINAL (v0.6.0-beta)
+  O único mod de volante instalado é o original de maruyamajin/wheel-bridge
+  (github.com/maruyamajin/wheel-bridge, GPL-3.0-or-later), copiado sem
+  alterações do release v0.6.0-beta:
+    mods\WheelBridge.asi   (SHA-256 3F32C575...FE3B53, confere com o oficial)
+    mods\WheelBridge.ini   (padrão original; o próprio mod grava as mudanças)
+    mods\WheelBridge\      (menu Racing/Neon, skins e fontes originais)
+    mods\WheelBridge-LICENSE.txt / -NOTICE.md / -START-HERE.txt / -CHANGELOG.md
+  Isso vale para a pasta de mods que o BRLauncher usa (Runtime\VODKA\mods) e
+  para a instalação do VODKA em %LOCALAPPDATA%\VODKA\mods.
+  - Ajustes: dentro do jogo, pressione \ para abrir o menu do Wheel Bridge.
+    O BRLauncher NÃO grava mais o WheelBridge.ini; sliders, presets e backups
+    próprios de volante, a skin "brlauncher" e os guias antigos foram removidos.
+  - Menu "Volante": mostra o status/integridade do pacote oficial, liga ou
+    desliga o mod renomeando WheelBridge.asi para .disabled, abre a pasta de
+    mods e o repositório oficial.
+  - Telemetria do volante e dos pedais (HUD): lê o seu HORI Force ao vivo pelo
+    XInput (controle Xbox, slot 0): direção no eixo LX e pedais nos gatilhos
+    RT (acelerador) e LT (freio), que é como o HORI Racing Wheel Overdrive se
+    apresenta no Windows — a API antiga de joystick não o via. A página
+    Volante mostra o ângulo, a posição (-135° a +135° = 270°) e as barras de
+    acelerador e freio em 0..100% com o valor bruto 0..255 ao lado.
+    O BRLauncher calibra sozinho o centro de repouso ao conectar, suaviza o
+    ruído do sensor e gira o desenho acompanhando a rotação real. O botão
+    "Recentralizar volante" grava a posição atual solta como 0°.
+  - Testes reais (18/12): rotação completa de -135° a +135°, centro calibrado
+    em 0 (~0,4 s), batentes monotônicos e nenhum pico fora do filtro;
+    acelerador e freio de 0 a 255 (0..100%), com o acelerador chegando a 100%
+    em ~0,1 s de curso.
+  - Sensibilidade do acelerador: o GTA VI não tem ajuste de sensibilidade do
+    gatilho/acelerador nas opções e o Wheel Bridge original não reconhece o
+    HORI (só MOZA, Logitech, Thrustmaster e Fanatec). O BRLauncher não injeta
+    hooks no jogo: a página Volante apenas monitora os pedais e não altera o
+    XInput, o jogo, o mod ou o WheelBridge.ini.
+
+TAREFAS — PROGRESSO EM TEMPO REAL
+  O menu lateral "Tarefas" mostra o que o BRLauncher está executando:
+    - resumo com tarefas em andamento, concluídas, falhas/canceladas e total;
+    - cada tarefa aparece com título, etapa atual, barra de progresso,
+      porcentagem (ou AO VIVO quando o processo não informa percentual),
+      horário de início, tempo decorrido e estado;
+    - operações acompanhadas: Escanear PC, Otimizar RAM, aplicar perfis,
+      salvar gráficos, Iniciar/Fechar jogo, Verificar PC Setup, aplicar
+      correções, Preparar shaders (com a saída do vodka.exe ao vivo),
+      verificar e instalar/reparar runtimes (com log do instalador),
+      loadouts e integridade dos mods, opções avançadas e ligar/desligar o
+      Wheel Bridge original;
+    - a tela atualiza automaticamente a cada 100 ms; tarefas em andamento
+      ficam no topo e o histórico da sessão permanece até fechar o launcher;
+    - "Limpar histórico" remove só as tarefas já finalizadas.
+
+PERFIS (cada botão rápido tem cor própria: rosa, ciano, roxo, verde, laranja e vermelho)
+  01 Máximo      NR 100%, texturas completas, sombras/reflexos/água no ultra
+  02 Qualidade   NR 75%, DLSS Qualidade, texturas 1 nível abaixo, HDR, FG 2x
+  03 Equilibrado NR 50%, qualidade alta, mais FPS
+  04 Desempenho  NR off, DLSS Desempenho, texturas 2 níveis abaixo, tudo médio/baixo
+  05 PC Fraco    MÍNIMO DE EFEITOS para rodar o jogo:
+                 - Neural Rendering, Ray Reconstruction e Ray Tracing (LARP_RT=off) desligados
+                 - HDR, heat haze, motion blur, depth of field e Frame Warp desligados
+                 - DLSS Desempenho + Frame Generation 2x (Reflex ligado)
+                 - texturas 1 nível abaixo, sombras/volumétricos/água/reflexos/espelhos/
+                   iluminação/partículas/árvores no baixo
+                 - qualidade global, GI, tesselação, cabelo, pelos, POM, decals, sombras
+                   RT e telas d'água em low/off; draw distance 50%; pedestres e trânsito 25%
+                 - lançamento: console Series S, 1920x1080, ultrawide off
+  06 Hardcore    MODO EXTREMO — resolução mais baixa ainda (1280x720) para o máximo de FPS:
+                 - DLSS Desempenho (interno 640x360) + Frame Generation 2x (Reflex ligado)
+                 - tudo do PC Fraco levado ao mínimo: NR/RR/RT/HDR/heat haze/Frame Warp
+                   desligados, texturas 1 nível abaixo, todos os efeitos em low/off
+                 - draw distance 50%; pedestres e trânsito 25%
+                 - lançamento: console Series S, 1280x720, RT off, ultrawide off
+                 - texturas: usa a mesma correção do PC Fraco (1 nível abaixo, escalas de
+                   textura nos valores válidos). O Ultra Desempenho (427x240) e "2 níveis
+                   abaixo" deixavam as texturas borradas/bugadas e foram removidos.
+                 Ao aplicar o PC Fraco ou o Hardcore, as opções de lançamento atuais são
+                 guardadas em Dados\config.json e restauradas ao escolher qualquer outro
+                 perfil; trocar entre PC Fraco e Hardcore mantém essas opções guardadas.
+
+RÓTULOS DINÂMICOS DE RESOLUÇÃO
+  - Os cartões dos perfis, o modo de upscaling e a escala do Neural Rendering mostram
+    ao lado do nome a resolução correspondente à resolução configurada no launcher.
+  - Ex.: com 3440x1440, DLSS Qualidade = 2293x960 interno e NR 75% = 2580x1080;
+    mudando a resolução nas Configurações (ex.: 1920x1080), todos os rótulos são
+    recalculados na hora.
+  - PC Fraco (1920x1080) e Hardcore (1280x720) forçam a própria resolução ao aplicar.
+
+OBSERVAÇÕES
+  - Os perfis manuais usam DLSS (placas NVIDIA RTX). Em placas AMD, use o ESCANEAR PC
+    (que já escolhe FSR) ou troque Upscaler e Gerador de frames para FSR na aba Gráficos.
+  - O VODKA exige Direct3D 12 com Shader Model 6.6, driver com enhanced barriers e CPU com AVX2.
+  - Troque de perfil com o jogo fechado; reinicie o jogo para aplicar.
+  - Telemetria (FPS, VRAM, memória) na tela Início; log em tempo real na aba Logs.
+
+LICENÇAS DE FONTES
+  Orbitron - Copyright (c) 2009, Matt McInerney <matt@pixelspread.com>, com Reserved Font Name "Orbitron".
+  Licenciada sob a SIL Open Font License, Version 1.1 (texto completo abaixo).
+    Copyright (c) 2009, Matt McInerney <matt@pixelspread.com>, with Reserved Font Name: "Orbitron".
+    
+	This Font Software is licensed under the SIL Open Font License, Version 1.1.
+	This license is copied below, and is also available with a FAQ at:
+	http://scripts.sil.org/OFL
+
+	Version 1.1 - 26 February 2007
+
+
+SIL Open Font License
+====================================================
+
+
+Preamble
+----------
+
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded, 
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+Definitions
+-------------
+
+`"Font Software"` refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+`"Reserved Font Name"` refers to any names specified as such after the
+copyright statement(s).
+
+`"Original Version"` refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+`"Modified Version"` refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+`"Author"` refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+Permission & Conditions
+------------------------
+
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1. Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2. Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3. No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4. The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5. The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+Termination
+-----------
+
+This license becomes null and void if any of the above conditions are
+not met.
+
+
+	DISCLAIMER
+
+	THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+	EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+	MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+	OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+	COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+	INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+	DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+	FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+	OTHER DEALINGS IN THE FONT SOFTWARE.
+
+
+================================================================
+ NOVO NA VERSÃO 1.1 - FUNCIONALIDADES DO VODKA OFICIAL
+================================================================
+
+BRLauncher 1.1 agora faz tudo o que o launcher oficial do VODKA faz,
+só que num só lugar e com interface em português:
+
+  * PC SETUP (menu "PC Setup")
+      - Verificações reais do PC no estilo do VODKA: GPU, driver NVIDIA,
+        perfil recomendado (Series S para GPUs fracas), pagefile, HAGS,
+        perfil NVIDIA (nvprofile), preferência de GPU, arquivos do jogo,
+        shader-replace, remappers, overlays, memória/disco e modelo DLSS 5.
+      - Botão "Corrigir" aplica a solução certa (pagefile, HAGS, nvprofile
+        e preferência de GPU pedem elevação do Windows, como no VODKA).
+      - Pré-compilação de shaders (prepare-shaders): Completo / Equilibrado
+        / Rápido, com log ao vivo e botão Cancelar.
+
+  * RUNTIMES (menu "Runtimes")
+      - Verifica os 10 componentes do VODKA por SHA-256 (D3D12 Agility,
+        DLSS, DLSS RR, Reflex, DLSS INT8, Streamline, MFG-Unlocker, FSR,
+        XeSS, SDL3) direto na pasta C:\Users\<você>\AppData\Local\VODKA.
+      - Instala / repara os componentes que faltam usando o script oficial
+        get-runtimes.ps1 do VODKA (baixa dos servidores oficiais).
+
+  * MODS (menu "Mods")
+      - Lista as DLL/ASI da pasta mods\ ao lado do vodka.exe.
+      - Ativa/desativa mods com um clique (renomeia para .off/.disabled,
+        exatamente como o VODKA) e liga/desliga os mods nativos.
+
+  * AVANÇADO (menu "Avançado")
+      - Todas as opções LARP_* do VODKA: preset DLSS (M, L, K, J, E, D,
+        C, B, A), DLSS INT8, mip bias, threads do sub-render, lazy
+        pipelines, MFG-Unlocker, overlay de desempenho, banner, DRED
+        (diagnóstico de crash), correções de clima/chuva, skip intro,
+        orçamento de stream/card, mips mantidos, cache DirectStorage,
+        DualSense (entrada nativa/SDL, gatilhos, haptics, lightbar).
+      - "Salvar" e "Restaurar padrões".
+
+  * JOGAR usa a mesma linha de comando do VODKA:
+    run <jogo> --execute --console X --stream-budget N --card-budget N -- [-skipToIIS]
+
+  * Nome do jogo: o BRLauncher roda uma cópia do runtime chamada
+    BRLauncherGame.exe (o vodka.exe original fica intacto) e mantém o título
+    da janela como "BRLauncher" — é assim que o jogo aparece na barra de
+    tarefas, no Alt+Tab e no Gerenciador de Tarefas.
+
+  * Auto-teste: BRLauncher.exe --selftest percorre todas as páginas,
+    salva capturas em Dados\selftest_*.png e grava Dados\selftest.log.
+
+----------------------------------------------------------------
+ CRÉDITOS E LICENÇA
+----------------------------------------------------------------
+O script get-runtimes.ps1 e a licença do VODKA (GPL-3.0-or-later) foram
+copiados do projeto oficial "VODKA" (skuza-oss/vodka, © skuza-oss) e
+ficam em Dados\get-runtimes.ps1 e Dados\VODKA-LICENSE.txt. O BRLauncher
+não copia os ~1,7 GB de DLLs: ele gerencia a pasta do VODKA que você já
+tem instalada, sem duplicar arquivos.
+
+O mod de volante é o Wheel Bridge original de maruyamajin
+(github.com/maruyamajin/wheel-bridge, © maruyamajin, GPL-3.0-or-later),
+instalado sem modificações a partir do release v0.6.0-beta; licença, avisos
+e créditos originais ficam na pasta de mods (WheelBridge-LICENSE.txt,
+WheelBridge-NOTICE.md, WheelBridge-START-HERE.txt e WheelBridge-CHANGELOG.md).
+
+
+----------------------------------------------------------------
+ CORREÇÃO 1.1.1 - TEXTURAS BUGADAS NO PERFIL PC FRACO
+----------------------------------------------------------------
+Causa: o perfil gravava valores de escala de textura DISTANTE abaixo do
+mínimo que o jogo aceita (tex_lod_scale_lod e slod1..4 = 0.25; o jogo só
+aceita 0.5 / 1 / 2 / 4 / 8), o que quebrava as texturas de longe.
+Corrigido: texturas 1 nível abaixo (igual ao preset Performance do
+VODKA), escalas nos valores válidos, decalques em 1/8->1/2 resolução e
+streaming de textura com 2 upgrades por frame. O settings.ini antigo
+fica salvo em Backups\settings_*.ini.
+
+
+----------------------------------------------------------------
+ CORREÇÃO 18/12 - TEXTURAS BUGADAS NO PERFIL HARDCORE
+----------------------------------------------------------------
+Causa: o perfil Hardcore combinava texture_detail = "2 levels down" (o PC
+Fraco usa "1 level down", que funciona) com DLSS Ultra Desempenho (interno
+~427x240 em 1280x720), deixando as texturas borradas/piscando.
+Corrigido: DLSS Desempenho (640x360 em 1280x720) e texturas 1 nível abaixo,
+mantendo 1280x720, Frame Generation 2x/Reflex, NR/RR/RT/HDR/heat haze/Frame
+Warp desligados, efeitos em low/off, draw distance 50% e pedestres/trânsito
+25%. Reaplique o perfil Hardcore no BRLauncher e reinicie o jogo para valer.
+
+
+----------------------------------------------------------------
+ OTIMIZAR RAM NA PÁGINA INICIAL
+----------------------------------------------------------------
+O botão "OTIMIZAR RAM" executa uma coleta completa do garbage collector
+e libera o working set ocioso do próprio BRLauncher. Ele não força o
+Windows a remover a memória do jogo nem a paginá-la para o disco, pois
+isso pioraria o FPS e poderia causar stutter. Ao jogar, o Windows e o
+VODKA continuam gerenciando a memória do jogo normalmente.
+
+
+----------------------------------------------------------------
+ ATUALIZAÇÃO VISUAL - INTRO VICE CITY E HUD 3D
+----------------------------------------------------------------
+A abertura agora exibe uma intro curta inspirada na estética neon/synthwave
+de Vice City: logo VI, brilho rosa/azul, horizonte com linhas de neon,
+status do Neural Runtime e transição suave para a interface principal.
+A cena 3D do herói, o piso neon, o sol listrado e os cartões com tilt 3D
+foram mantidos. A intro desaparece sozinha após alguns segundos e não
+interfere no jogo nem no desempenho durante a partida.
+
+
+----------------------------------------------------------------
+ NOME DO JOGO: BRLAUNCHER (18/12)
+----------------------------------------------------------------
+O jogo agora aparece como BRLauncher, não como VODKA:
+- Processo: BRLauncherGame.exe — cópia idêntica do vodka.exe do runtime,
+  criada/atualizada automaticamente na pasta Runtime\VODKA na hora de
+  jogar (o vodka.exe original nunca é alterado nem removido).
+- Janela: o título é mantido como "BRLauncher" enquanto o jogo está aberto
+  (barra de tarefas, Alt+Tab e Gerenciador de Tarefas).
+- O ajuste de GPU de alto desempenho e o perfil de shader da NVIDIA são
+  aplicados ao BRLauncherGame.exe (no PC Setup, reaplique se ele pedir).
+- Se não for possível criar a cópia, o BRLauncher usa o vodka.exe original
+  sem erro.
+
+
+----------------------------------------------------------------
+ ATUALIZAÇÕES AUTOMÁTICAS — BRLAUNCHER + RUNTIME VODKA (18/12 · v1.2.0)
+----------------------------------------------------------------
+A página Configurações ganhou o cartão "ATUALIZAÇÕES AUTOMÁTICAS" e a barra
+lateral mostra "▲ ATUALIZAÇÃO: ..." quando há algo novo (clique para abrir).
+
+BRLAUNCHER (o próprio launcher):
+  - Fonte: manifesto JSON em Atualizacoes\manifest.json (ao lado do exe), uma
+    URL http/https ou a API de releases do GitHub/Gitea
+    (ex.: https://api.github.com/repos/DONO/REPO/releases/latest). O campo
+    "URL do manifesto" nas Configurações (ou a variável de ambiente
+    BRLAUNCHER_UPDATE_FEED) tem prioridade.
+  - Manifesto simples: { "version": "1.2.1", "url": "BRLauncher-1.2.1-win-x64.zip",
+    "sha256": "<hex>", "size": 123, "notes": "..." }. "url" pode ser relativa
+    ao manifesto ou absoluta. No formato de release, o BRLauncher usa o
+    "tag_name", o asset BRLauncher*.zip e o SHA-256 do digest/SHA256SUMS.txt.
+  - Pacote: .zip com BRLauncher.exe na raiz.
+  - Fluxo: baixa -> confere SHA-256 (e tamanho, se informado) -> extrai em
+    Dados\Updates\staging-launcher-<versao> -> backup do exe atual em
+    Backups\Atualizacao-<antiga>-para-<nova>-<datahora> -> espera o BRLauncher
+    fechar -> troca o executável -> reabre sozinho. Nunca toca em Dados\,
+    Perfis\, Backups\, Runtime\, Atualizacoes\ nem Volante\.
+  - Opções: "Verificar ao abrir e a cada 6 horas" (padrão ligado) e "Instalar
+    BRLauncher sozinho ao abrir" (padrão ligado: ao abrir, baixa, aplica e
+    reabre; nas verificações periódicas baixa e deixa "Instalar e reiniciar").
+  - Botões: "Verificar agora" (só consulta e mostra notas), "Baixar e instalar
+    BRLauncher" / "Instalar e reiniciar" e "Abrir pasta de atualizações".
+
+RUNTIME VODKA / JOGO:
+  - Fonte oficial: github.com/skuza-oss/vodka/releases (espelho git.gtahub.st
+    como reserva), asset vodka-win64.zip + SHA256SUMS.txt.
+  - Se a versão instalada for mais nova ou igual, nada é baixado. Se o
+    vodka.exe antigo não tiver versão de arquivo nem CHANGELOG.md (instalações
+    anteriores à v1.2.0), a versão é tratada como desconhecida e a release
+    oficial mais recente é aplicada uma vez; o CHANGELOG.md passa a informar a
+    versão (ex.: 0.7.7) nas próximas verificações.
+  - Aplicação: só o núcleo oficial (vodka.exe, vodka-launcher.exe, docs,
+    scripts\ e shader-replace\) é copiado sobre a pasta do runtime, com backup
+    do que for sobrescrito em Backups\VODKA-<antiga>-para-<nova>-<datahora>.
+    Mods (mods\, WheelBridge.asi/.ini, ViceHook, Menyoo...), DLLs
+    (xinput1_4.dll, dxgi.dll, SDL3.dll, MFG), Dados\ e perfis são preservados.
+    O BRLauncherGame.exe é sincronizado com o novo vodka.exe para o jogo
+    continuar aparecendo como BRLauncher.
+  - "Instalar runtime VODKA sozinho" (padrão ligado): com o jogo fechado, baixa
+    e aplica automaticamente com progresso na tela e em Tarefas. Com o jogo
+    aberto, fica pendente e é aplicado sozinho assim que o jogo fechar; o botão
+    "Atualizar runtime VODKA" também faz o mesmo manualmente. Jogar fica
+    bloqueado enquanto o runtime está sendo aplicado.
+  - Modelos prontos em Atualizacoes\: manifest.exemplo.json e LEIA.txt (como
+    publicar uma nova versão e o fluxo completo).
+
+VALIDAÇÃO (18/12): build 0 avisos/erros; selftest 10/10 + "nome-processo: OK"
++ "atualizacoes: OK"; log em Dados\Updates\update.log.
+
+
+----------------------------------------------------------------
+ INÍCIO 1.3 — MENUS DE JOGAR/SHADERS, CÂMERA (F4/F12) E ÍCONE NEON (18/12 · v1.3.0)
+----------------------------------------------------------------
+INÍCIO (página principal):
+  - Ao lado do botão JOGAR ficam os botões compactos "ATUALIZAR" e
+    "CARREGAR SHADERS"; abaixo, o botão "Parar jogo" e uma linha de status
+    (versão do BRLauncher/runtime, atualização disponível, jogo rodando,
+    preparando shaders ou aplicando atualização).
+  - JOGAR agora abre uma seleção no próprio Início: "JOGAR AGORA" (inicia
+    com as configurações salvas) ou "OU CARREGAR SHADERS E JOGAR" nos modos
+    RÁPIDO (quase instantâneo), BALANCEADO (meio termo) e COMPLETO (todos os
+    pipelines, pode levar de minutos a horas) — ao terminar a preparação, o
+    jogo abre sozinho. Clique fora ou Esc fecha a seleção.
+  - CARREGAR SHADERS abre a mesma escolha de modos (Rápido/Balanceado/
+    Completo), mas só prepara os shaders em segundo plano, sem abrir o jogo;
+    o progresso e o log ficam no cartão PREPARAÇÃO OFFLINE DE SHADERS
+    (PC Setup). O botão do PC Setup continua funcionando igual.
+  - ATUALIZAR verifica na hora: se só o runtime VODKA tiver novidade e a
+    opção "Instalar runtime VODKA sozinho" estiver ligada, baixa e aplica
+    com o jogo fechado (com o jogo aberto, avisa que instala ao fechar); se
+    houver nova versão do BRLauncher, pergunta antes de baixar, conferir
+    SHA-256, fazer backup em Backups\ e reiniciar. Sem novidades, mostra o
+    resultado da verificação.
+
+CÂMERA EM 1ª PESSOA E MENU DO KEROSENE (TROCA 3ª ↔ 1ª PESSOA):
+  - Causa do bug: o runtime VODKA tem um toggle próprio de 1ª pessoa em F7
+    ([picture] first_person no settings.ini / LARP_FIRST_PERSON) e o mod
+    Kerosene tem o First Person dele, que usa a visão nativa do jogo. Os
+    dois mexem na MESMA câmera; com o override do VODKA ligado, a volta
+    para a 3ª pessoa falhava (a documentação do Kerosene avisa: use um dos
+    dois).
+  - Correção: o BRLauncher desliga o override do VODKA — grava
+    [picture] first_person = off no settings.ini ativo e no modelo
+    00000000\settings.ini (perfis novos) e passa LARP_FIRST_PERSON=off ao
+    iniciar o jogo. Quem controla a câmera é só o Kerosene, com teclas
+    explícitas e funcionando também em veículos:
+      menu do Kerosene ....... F4  (menu_key=F4; F5–F10 são reservadas
+                                    pelo VODKA, e F7 era o toggle antigo)
+      1ª pessoa do Kerosene .. F12 (first_person_key=F12)
+      em veículos ............ ligado (first_person_vehicles=1)
+    O F7 deixa de disputar a câmera; F4 abre só o menu do Kerosene.
+  - O Kerosene não guarda o estado da câmera entre sessões: o jogo começa
+    em 3ª pessoa e F12 (ou o menu em F4) alterna 1ª ↔ 3ª pessoa.
+  - Os ajustes são reaplicados ao abrir o BRLauncher e antes de cada
+    início do jogo, com o jogo fechado. Antes de alterar qualquer arquivo
+    é guardada uma cópia em Backups\ (settings_<datahora>.ini e
+    Kerosene-settings_<datahora>.ini). O BRLauncher não toca em
+    WheelBridge.ini nem em vodka.exe.
+
+ÍCONE:
+  - O ícone do BRLauncher passou a ser a arte neon circular "BR LAUNCHER ·
+    GTA VI PORT" (1024×1024). Gerado app.ico multi-resolução (16, 24, 32,
+    48, 64, 128 e 256 px), embutido no executável e usado na janela/barra de
+    tarefas. A arte original ficou em Assets\icon-neon-original.jpeg.
+
+VERSÃO E VALIDAÇÃO (18/12): versão 1.3.0; build Release 0 avisos/erros;
+publish em Desktop\BRLauncher (BRLauncher.exe 10.265.779 bytes, 1.3.0.0);
+--selftest 10/10 + "nome-processo: OK" + "atualizacoes: OK" +
+"inicio: OK" (layout 186×60 + 138×28 + 138×28, Stop 332; menu Jogar e
+menu Shaders abrem/fecham) + "camera: OK" (VODKA first_person=off,
+LARP_FIRST_PERSON=off; Kerosene menu_key=F4, first_person_key=F12,
+first_person_vehicles=1); capturas extras selftest_0b.png (menu Jogar) e
+selftest_0c.png (menu Shaders). Ajustes conferidos no disco com backups.
+
+
+----------------------------------------------------------------
+ JUNÇÃO BUILD + EARLY_XMAS — O JOGO RODANDO PELO BRLAUNCHER (18/12 · v1.4.0)
+----------------------------------------------------------------
+COMO O VODKA FAZ (o que foi descoberto):
+  - O runtime não tem "juntar pastas" mágico: ele exige a pasta do jogo
+    com game_scarlett_master.exe E os arquivos .rpf (appdata0.rpf etc.) na
+    MESMA pasta. Se faltar, o VODKA acusa "Missing or corrupted
+    appdata0.rpf. Ensure game_scarlett_master.exe is in the same folder as
+    your .rpf files." e procura o executável via LARP_GAME_DIR (ou no cwd
+    /ao lado/um nível acima).
+  - A build baixada (hJ0loApXBB5IUcZWBQhK) tem um wrapper "gta vli xbox"
+    (scripts do LarpCity + exe) e, dentro, a build de verdade
+    GTA6.Xbox.v1.0.2.1-CYBERLEEK com os .rpf. A pasta early_xmas traz o
+    game_scarlett_master.exe e os .pad (11264 e 127265).
+  - No caso atual o exe e os .pad do early_xmas já são byte-idênticos aos
+    da build; por isso a junção não precisa copiar nada, apenas confere.
+    Quando diferirem (ex.: novo early_xmas), o BRLauncher sobrepõe os
+    arquivos do pacote à build.
+
+O QUE O BRLAUNCHER FAZ AGORA (Services\GameAssemblyService.cs):
+  1. Resolve a pasta real da build mesmo que você aponte para a pasta raiz
+     baixada (hJ0lo...): desce até 3 níveis priorizando a pasta com
+     game_scarlett_master.exe + .rpf, ignorando cache/data/pack/bin/mods...
+  2. Localiza a pasta do executável: campo "Pasta do executável
+     (early_xmas)" nas Configurações ou, se estiver vazio, procura
+     early_xmas ao lado/acima da build (ex.: Downloads\early_xmas), em
+     pastas vizinhas, em Downloads\early_xmas ou ao lado do launcher.
+     Rejeita pasta com .rpf (outra build) ou que contenha a build.
+  3. Junta: percorre a pasta do executável; arquivo ausente ou diferente
+     (tamanho + SHA-256) é copiado por arquivo temporário .brlauncher.tmp e
+     conferido por SHA-256 no destino; a versão antiga do destino é
+     guardada em Backups\Jogo_<datahora>\; arquivo idêntico não é escrito
+     nem tocado. Nada é apagado; vodka.exe, BRLauncherGame.exe e
+     WheelBridge.ini nunca são alterados.
+  4. Confere executável, .pad e .rpf, grava Dados\juncao.log (resultado,
+     build, executável, backup, copiados, idênticos) e normaliza/salva
+     GameDir (pasta efetiva) e ExecPackDir no config.json.
+
+ONDE A JUNÇÃO RODA:
+  - Ao abrir o BRLauncher (PC Setup), em "Jogar agora"/"Carregar shaders e
+    jogar", em "Carregar shaders", no PC Setup e em "Juntar pastas agora"
+    (Configurações → Pasta do executável).
+  - Linha de comando:
+      BRLauncher.exe --assemble "<pasta da build>" "<pasta do executável>"
+        só junta as pastas (resultado em Dados\juncao-cli.log; exit 0 = OK)
+      BRLauncher.exe --launch
+        junta com o config atual, salva e inicia o jogo sem abrir a janela
+        do launcher (resultado em Dados\launch.log)
+  - "Abrir pasta do jogo" nas Configurações abre a build efetiva (não o
+    wrapper).
+
+VALIDAÇÃO (18/12):
+  - Sandbox: 1ª execução copiou 3 arquivos (game_scarlett_master.exe
+    substituído com backup do antigo + 2 .pad novos), 2ª não copiou nada
+    (3 idênticos), 3ª com um .pad alterado copiou só ele e guardou backup.
+  - Ambiente real: config apontado para a pasta raiz
+    %USERPROFILE%\Downloads\build com ExecPackDir vazio;
+    BRLauncher.exe --launch (exit 0) resolveu
+    ...\hJ0loApXBB5IUcZWBQhK\gta vli xbox\GTA6.Xbox.v1.0.2.1-CYBERLEEK,
+    detectou ...\Downloads\early_xmas, conferiu 3 idênticos / 0 copiados e
+    iniciou o BRLauncherGame.exe (PID 11860, janela do jogo renderizando a
+    60 fps); jogo fechado normalmente depois.
+  - Versão 1.4.0; build Release 0 avisos/0 erros; publish em
+    Desktop\BRLauncher (BRLauncher.exe 10.284.211 bytes, 1.4.0.0);
+    --selftest 10/10 + nome-processo + atualizacoes + inicio + camera +
+    "juncao: OK (build=GTA6.Xbox.v1.0.2.1-CYBERLEEK · executável=early_xmas
+    · 3 idêntico(s), 0 pendente(s) · exe=ok, .pad=confere, .rpf=ok)".
+  - Repositório Git: README.md na pasta do projeto explica o que entra e o
+    que fica fora do Git (bin/obj/Dados/Backups/Runtime/Perfis/Volante),
+    como compilar/publicar e os comandos para conectar e enviar ao GitHub.

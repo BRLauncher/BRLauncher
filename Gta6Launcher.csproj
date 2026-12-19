@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>BRLauncher</AssemblyName>
+    <RootNamespace>Gta6Launcher</RootNamespace>
+    <Version>1.4.0</Version>
+    <AssemblyTitle>GTA VI — BRLauncher</AssemblyTitle>
+    <Product>GTA VI Launcher</Product>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <PublishSingleFile>true</PublishSingleFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="app.ico" />
+    <Resource Include="Assets\sport-steering-wheel.png" />
+    <Resource Include="Assets\GtaVI\*.png" />
+    <Resource Include="Fonts\Orbitron-Medium.ttf" />
+    <Resource Include="Fonts\Orbitron-Bold.ttf" />
+    <Resource Include="Fonts\Orbitron-Black.ttf" />
+    <EmbeddedResource Include="Resources\get-runtimes.ps1" />
+    <EmbeddedResource Include="Resources\VODKA-LICENSE.txt" />
+    <None Update="LEIA-ME.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <None Update="Atualizacoes\manifest.exemplo.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Atualizacoes\LEIA.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

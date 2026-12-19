@@ -1,0 +1,189 @@
+# BRLauncher
+
+Launcher **pt-BR** para Windows (WPF, .NET 10) para o GTA VI rodando pelo runtime
+[VODKA](https://github.com/skuza-oss/vodka). Reúne detecção de hardware e perfis
+gráficos, ajustes de mods/DLLs, preparação offline de shaders, volante HORI Force
+(Wheel Bridge), atualização automática do launcher e do runtime VODKA — e junta a
+build do jogo com a pasta do executável (`early_xmas`) antes de abrir o jogo.
+
+> Este repositório contém **apenas o código e os recursos do launcher**. Build do
+> jogo, `early_xmas`, runtime VODKA, mods, dados de usuário, backups e executáveis
+> gerados **não** são versionados (veja [O que fica fora do Git](#o-que-fica-fora-do-git)).
+
+## Recursos
+
+- **Início**: botão JOGAR com seleção (Jogar agora ou Carregar shaders e jogar nos
+  modos Rápido, Balanceado e Completo), além dos botões Atualizar e Carregar shaders.
+- **Junção build + executável**: o runtime VODKA exige `game_scarlett_master.exe`,
+  os `.pad` e os `.rpf` na mesma pasta; o BRLauncher resolve a build, encontra o
+  `early_xmas` e sobrepõe os arquivos com backup e conferência SHA-256.
+- **Perfis rápidos e ESCANEAR PC**: Máximo, Qualidade, Equilibrado, Desempenho,
+  PC Fraco e Hardcore (1280×720), com detecção de GPU/VRAM, driver, RAM, resolução,
+  pagefile, HAGS e modelo DLSS 5.
+- **PC Setup e shaders offline**: verificações no estilo VODKA e preparação de
+  shaders pelo runtime, com log ao vivo.
+- **Mods, DLLs, runtimes e opções avançadas**: manifesto com SHA-256, ativar/desativar
+  mods, loadouts, verificação de DLLs e ajustes de lançamento (`LARP_*`).
+- **Volante HORI Force**: página Volante com rotação, telemetria e barras de
+  acelerador/freio (somente leitura). O BRLauncher não altera `WheelBridge.ini`.
+- **Câmera**: desliga o override de 1ª pessoa do VODKA (`first_person = off` e
+  `LARP_FIRST_PERSON=off`) e deixa o controle com o Kerosene (menu em **F4**,
+  1ª pessoa em **F12**, inclusive em veículos).
+- **Atualização automática**: verifica o BRLauncher (manifesto JSON/API de releases),
+  baixa com SHA-256/tamanho, faz backup, troca o `.exe` e reinicia; atualiza o
+  runtime VODKA oficial preservando mods, DLLs e `settings.ini`.
+- **Extras**: tarefas com progresso em tempo real, logs e ícone neon próprio.
+
+## Requisitos
+
+- Windows 10/11 x64
+- [.NET 10 SDK](https://dotnet.microsoft.com/) para compilar (o publish atual é
+  framework-dependent: o PC precisa do .NET 10 Desktop Runtime)
+- Runtime VODKA oficial instalado/localizado em `Runtime\VODKA` (com `vodka.exe`)
+- Uma cópia legal do jogo/build do usuário e a pasta do executável (`early_xmas`)
+
+## Compilar e publicar
+
+```powershell
+cd Gta6Launcher
+dotnet build Gta6Launcher.csproj -c Release --nologo -v q
+dotnet publish Gta6Launcher.csproj -c Release -r win-x64 --self-contained false -o "C:\caminho\BRLauncher" --nologo -v q
+```
+
+Feche o `BRLauncher.exe` em execução antes de publicar por cima. O publish gera um
+único `BRLauncher.exe` (single-file) e copia `LEIA-ME.txt` e `Atualizacoes\`.
+
+### Linha de comando
+
+| Comando | Efeito |
+| --- | --- |
+| `BRLauncher.exe --selftest` | Autoteste das telas e dos ajustes; grava `Dados\selftest.log` e capturas |
+| `BRLauncher.exe --profile "PC Fraco"` | Aplica um perfil no `settings.ini` do runtime e sai |
+| `BRLauncher.exe --assemble "<build>" "<early_xmas>"` | Só junta as pastas (log em `Dados\juncao-cli.log`) |
+| `BRLauncher.exe --launch` | Junta, salva o config e inicia o jogo sem abrir a janela |
+
+## Como o jogo é montado (build + `early_xmas`)
+
+O VODKA não faz uma fusão mágica de pastas: o runtime valida e executa
+`<pasta do jogo>\game_scarlett_master.exe`, e o jogo precisa achar os `.rpf`
+(`appdata0.rpf` etc.) na mesma pasta. A build baixada (ex.:
+`hJ0loApXBB5IUcZWBQhK\gta vli xbox\GTA6.Xbox.v1.0.2.1-CYBERLEEK`) tem os dados;
+o `early_xmas` tem o executável e os `.pad` (`11264`, `127265`).
+
+`Services\GameAssemblyService.cs` faz o seguinte antes de abrir o jogo (e também
+no PC Setup, na preparação de shaders e no botão **Configurações → Juntar pastas
+agora**):
+
+1. **Resolve a build** (`ResolveBuildDir`): aceita a pasta da build ou a pasta raiz
+   baixada (`hJ0lo…`) e desce até 3 níveis priorizando a pasta com
+   `game_scarlett_master.exe` + `.rpf`, ignorando `cache`, `data`, `pack`, `bin`,
+   `mods` etc.
+2. **Localiza o executável** (`FindExecPack`): usa `ExecPackDir` se configurado;
+   senão procura `early_xmas` ao lado/acima da build, em pastas vizinhas, em
+   `Downloads\early_xmas` ou ao lado do launcher. Rejeita pastas com `.rpf` (outra
+   build) ou que contenham a build.
+3. **Junta** (`Assemble`): para cada arquivo do pacote, se o destino não existe ou
+   tem conteúdo diferente (tamanho + SHA-256), guarda a versão antiga em
+   `Backups\Jogo_<datahora>\`, copia por arquivo temporário `.brlauncher.tmp` e
+   confere o SHA-256 no destino. Arquivos idênticos não são escritos. Nada é
+   apagado; `vodka.exe`, `BRLauncherGame.exe` e `WheelBridge.ini` nunca são tocados.
+4. **Valida e registra**: confere executável, `.pad` e `.rpf`, grava
+   `Dados\juncao.log` e normaliza `GameDir`/`ExecPackDir` no `config.json`.
+
+No estado atual, o executável e os `.pad` do `early_xmas` já são byte-idênticos aos
+da build — a junção apenas confere (`3 idênticos, 0 copiados`). Se o `early_xmas`
+mudar, só o que diferir é substituído, com backup.
+
+## Atualização automática
+
+Configurável em **Configurações → Atualizações automáticas**:
+
+- **BRLauncher**: fonte por `BRLAUNCHER_UPDATE_FEED` (variável de ambiente) >
+  campo *URL do manifesto* > `Atualizacoes\manifest.json` ao lado do `.exe`. Aceita
+  manifesto JSON simples (`version`, `url`, `sha256`, `size`, `notes`, `published`) ou
+  API de releases GitHub/Gitea (asset `BRLauncher*.zip`). O zip precisa ter
+  `BRLauncher.exe` na raiz; depois de conferir, o aplicador faz backup em
+  `Backups\Atualizacao-…`, troca o `.exe` e reabre o launcher. Modelo em
+  `Atualizacoes\manifest.exemplo.json`.
+- **Runtime VODKA**: consulta as releases oficiais de `skuza-oss/vodka`, baixa
+  `vodka-win64.zip`, confere SHA-256 e aplica sobre `VodkaRoot` com backup em
+  `Backups\VODKA-…`, preservando `mods\`, DLLs, `settings.ini`, `Dados\`, `Perfis\`,
+  `Backups\`, `Runtime\` e `Atualizacoes\`, e sincroniza `BRLauncherGame.exe` com o
+  novo `vodka.exe`. Só aplica com o jogo fechado.
+
+Verificação ao abrir e a cada 6 h; logs em `Dados\Updates\update.log`.
+
+## Estrutura do projeto
+
+```text
+Gta6Launcher/
+  App.xaml(.cs)           ponto de entrada e comandos (--profile, --assemble, --launch)
+  MainWindow.xaml(.cs)    interface, telas, fluxos e autoteste
+  Models\LauncherConfig.cs  configuração persistida (config.json em Dados\)
+  Services\
+    GameAssemblyService.cs  junção build + early_xmas
+    GameRunner.cs           monta o ambiente LARP_* e inicia o BRLauncherGame.exe
+    RuntimeTweaksService.cs câmera 1ª pessoa/Kerosene (F4/F12), com backup
+    UpdateService.cs        auto-atualização do launcher e do runtime VODKA
+    PcSetupService.cs       verificações do PC Setup e preparação de shaders
+    SettingsService.cs      perfis e settings.ini do runtime
+    (demais serviços: mods, runtimes, DLLs, volante, logs etc.)
+  Theme\Styles.xaml       estilos e cores neon
+  Assets\                 imagens de fundo/banners e arte do ícone
+  Fonts\                  Orbitron (SIL OFL 1.1) + OFL-Orbitron.txt
+  Resources\              VODKA-LICENSE.txt, get-runtimes.ps1
+  Atualizacoes\           manifest.exemplo.json e LEIA.txt
+  LEIA-ME.txt             manual completo do usuário
+  app.ico, app.manifest, AssemblyInfo.cs, Gta6Launcher.csproj
+```
+
+## O que fica fora do Git
+
+O `.gitignore` exclui:
+
+- `bin/`, `obj/`, `.vs/` e arquivos de usuário/IDE;
+- `Dados/`, `Backups/`, `Perfis/`, `Runtime/`, `Volante/` — config local, perfis,
+  backups, runtime VODKA/mods e volante;
+- `Atualizacoes\manifest.json` (feed de produção) e zips de atualização;
+- logs, temporários e `*.brlauncher.tmp`.
+
+Também não pertencem ao repositório: a build do jogo, `early_xmas`, o jogo em si e
+quaisquer executáveis publicados.
+
+## Terceiros, licenças e marcas
+
+- **Runtime VODKA** (`skuza-oss/vodka`): GPL-3.0-or-later. O BRLauncher usa o
+  runtime instalado localmente e inclui o aviso em `Resources\VODKA-LICENSE.txt`.
+- **Fonte Orbitron**: SIL Open Font License 1.1 (`Fonts\OFL-Orbitron.txt`).
+- **Wheel Bridge** e demais mods/DLLs: obras de terceiros, instaladas no ambiente
+  local do usuário; não são redistribuídas neste repositório. O BRLauncher não
+  modifica `WheelBridge.ini` nem o `vodka.exe` original.
+- **GTA VI / GTA** são marcas da Rockstar Games/Take-Two. Este projeto não é
+  afiliado nem endossado por eles e não distribui arquivos do jogo.
+
+### Licença do BRLauncher
+
+A licença do código do BRLauncher ainda **não foi definida** pelo autor. Até que
+uma licença seja adicionada (por exemplo `LICENSE`), o código fica sem licença de
+uso/redistribuição explícita. Escolha uma licença antes de tornar o repositório
+público, se esse for o objetivo.
+
+## Publicar no GitHub
+
+```powershell
+cd Gta6Launcher
+git remote add origin https://github.com/<seu-usuario>/<seu-repo>.git
+git push -u origin main
+```
+
+Antes do push, ajuste a identidade dos commits (veja abaixo) e crie o repositório
+vazio no GitHub (sem README/.gitignore para não conflitar). O push exige
+credenciais do GitHub configuradas na máquina (Git Credential Manager, token ou
+chave SSH).
+
+```powershell
+# identidade do autor (o commit inicial foi feito com identidade neutra local)
+git config user.name "Seu Nome"
+git config user.email "voce@exemplo.com"
+git commit --amend --reset-author --no-edit
+```

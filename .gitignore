@@ -1,0 +1,24 @@
+# Build e IDE
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+
+# Estado local e runtime (nunca versionar)
+Dados/
+Backups/
+Perfis/
+Runtime/
+Volante/
+Atualizacoes/*.zip
+Atualizacoes/manifest.json
+Atualizacoes/manifest*.json
+!Atualizacoes/manifest.exemplo.json
+!Atualizacoes/LEIA.txt
+
+# Logs e temporários
+*.log
+*.tmp
+*.brlauncher.tmp

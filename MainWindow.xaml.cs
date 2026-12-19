@@ -1,0 +1,2953 @@
+using Path = System.IO.Path;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using System.Windows.Threading;
+using Gta6Launcher.Models;
+using Gta6Launcher.Services;
+
+namespace Gta6Launcher;
+
+public partial class MainWindow : Window
+{
+    private readonly LauncherConfig _cfg;
+    private readonly DispatcherTimer _statsTimer;
+    private readonly DispatcherTimer _logTimer;
+    private readonly DispatcherTimer _wheelInputTimer;
+    private readonly DispatcherTimer _tasksTimer;
+    private readonly DispatcherTimer _updateTimer;
+    private readonly WheelInputReader _wheelReader = new();
+    private readonly ToggleButton[] _nav;
+    private readonly FrameworkElement[] _pages;
+    private readonly SynthScene _scene;
+    private long _tasksVersion = -1;
+    private string _logRaw = "";
+    private bool _loadedOnce;
+    private bool _scanning;
+    private string _dlssText = "";
+    private bool _setupBusy;
+    private bool _runtimesBusy;
+    private bool _runtimesVerified;
+    private readonly bool _isSelfTest = Environment.GetCommandLineArgs().Contains("--selftest");
+    private readonly Dictionary<string, CheckBox> _runtimeChecks = new();
+    // atualizações automáticas (BRLauncher + runtime VODKA)
+    private bool _uiReady;
+    private bool _loadingConfigUi;
+    private bool _updateCheckRunning;
+    private bool _updatesBusy;
+    private bool _runtimeUpdating;
+    private bool _runtimeAutoPending;
+    private bool _closingForUpdate;
+    private LauncherUpdateInfo? _launcherUpdate;
+    private RuntimeUpdateInfo? _runtimeUpdate;
+    private string? _stagedLauncher;
+    private ShaderPrepRun? _prepRun;
+    private const int OverlayHotkeyId = 0x4252;
+    private const int WmHotkey = 0x0312;
+    private const uint ModAlt = 0x0001;
+    private const uint VkF3 = 0x72;
+    private const uint VkOverlayF9 = 0x78;
+    private const uint KeyUpFlag = 0x0002;
+
+    public MainWindow()
+    {
+        InitializeComponent();
+
+        _nav = new ToggleButton[] { NavHome, NavGraphics, NavPerf, NavRuntimes, NavMods, NavAdvanced, NavLogs, NavSettings, NavWheel, NavTasks };
+        _pages = new FrameworkElement[] { PageHome, PageGraphics, PagePerf, PageRuntimes, PageMods, PageAdvanced, PageLogs, PageSettings, PageWheel, PageTasks };
+
+        // cena 3D do herói + tilt 3D interativo nos cartões
+        _scene = new SynthScene(HeroScene);
+        Fx.AttachTilt(TiltFps, 7, 26);
+        Fx.AttachTilt(TiltVram, 7, 26);
+        Fx.AttachTilt(TiltCommit, 7, 26);
+        Fx.AttachTilt(TiltGame, 7, 26);
+        Fx.AttachTilt(TiltProfiles, 4, 20);
+        Fx.AttachTilt(TiltChecks, 4, 20);
+
+        _cfg = LauncherConfig.Load();
+        LoadConfigIntoUi();
+        LoadGraphicsIntoUi();
+
+        _statsTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        _statsTimer.Tick += (_, _) => { RefreshStats(); TryStartPendingRuntimeUpdate(); };
+
+        _logTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        // 16 ms (~60 Hz): acompanha a rotação do HORI Force com fluidez
+        _wheelInputTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(16) };
+        _wheelInputTimer.Tick += (_, _) => RefreshWheelInput();
+        _tasksTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        _tasksTimer.Tick += (_, _) => RefreshTasksTick();
+        _logTimer.Tick += (_, _) => RefreshLogs();
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromHours(6) };
+        _updateTimer.Tick += (_, _) => _ = AutoCheckUpdatesAsync(allowApplyLauncher: false);
+
+        Loaded += OnLoaded;
+        Closing += (_, _) =>
+        {
+            _cfg.Save();
+            _statsTimer.Stop();
+            _logTimer.Stop();
+            _wheelInputTimer.Stop();
+            _tasksTimer.Stop();
+            _updateTimer.Stop();
+        };
+        StateChanged += (_, _) => MaxButton.Content = WindowState == WindowState.Maximized ? "\uE923" : "\uE922";
+        _uiReady = true;
+    }
+
+    private void RegisterOverlayHotkey()
+    {
+        try
+        {
+            var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+            source?.AddHook(OverlayHotkeyHook);
+            RegisterHotKey(new WindowInteropHelper(this).Handle, OverlayHotkeyId, ModAlt, VkF3);
+        }
+        catch { }
+    }
+
+    private void UnregisterOverlayHotkey()
+    {
+        try { UnregisterHotKey(new WindowInteropHelper(this).Handle, OverlayHotkeyId); } catch { }
+    }
+
+    private IntPtr OverlayHotkeyHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WmHotkey && wParam.ToInt32() == OverlayHotkeyId)
+        {
+            keybd_event((byte)VkOverlayF9, 0, 0, UIntPtr.Zero);
+            keybd_event((byte)VkOverlayF9, 0, KeyUpFlag, UIntPtr.Zero);
+            handled = true;
+        }
+        return IntPtr.Zero;
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        _loadedOnce = true;
+
+        // mantém a pasta Perfis\ sempre igual aos perfis desta versão
+        SettingsService.ExportProfileFiles(AppPaths.ProfilesDir);
+
+        ShowLastScan();
+        RefreshStats();
+        RefreshLogs();
+        try { RuntimesService.EnsureFiles(); } catch { }
+        LoadAdvancedIntoUi();
+        _ = RefreshSetupAsync();
+        _statsTimer.Start();
+        _logTimer.Start();
+        _wheelInputTimer.Start();
+        _tasksTimer.Start();
+        Fx.PlayEnter(PageHome, 7, 18);
+        // ajustes de compatibilidade no runtime/mods (câmera 1ª pessoa sem conflito, menu Kerosene em F4)
+        RuntimeTweaksService.Apply(_cfg);
+        if (_isSelfTest)
+        {
+            IntroOverlay.Visibility = Visibility.Collapsed;
+            _ = SelfTestAsync();
+        }
+        else
+        {
+            _ = PlayIntroAsync();
+            ApplyUpdateSchedule();
+            if (_cfg.AutoCheckUpdates) _ = AutoCheckUpdatesAsync(allowApplyLauncher: true, delayMs: 3500);
+        }
+    }
+    /// <summary>Percorre todas as páginas, registra erros e salva capturas (BRLauncher.exe --selftest).</summary>
+    private async Task PlayIntroAsync()
+    {
+        try
+        {
+            var ease = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut };
+            IntroLogo.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(650)) { EasingFunction = ease });
+            IntroLogo.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(0.82, 1.0, TimeSpan.FromMilliseconds(900)) { EasingFunction = ease });
+            IntroLogo.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(0.82, 1.0, TimeSpan.FromMilliseconds(900)) { EasingFunction = ease });
+            IntroSubtitle.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(700)) { BeginTime = TimeSpan.FromMilliseconds(300), EasingFunction = ease });
+            IntroStatus.Text = "LOADING VICE CITY RENDER PATH // 1.4";
+            IntroLine.BeginAnimation(WidthProperty, new System.Windows.Media.Animation.DoubleAnimation(20, 360, TimeSpan.FromMilliseconds(1100)) { BeginTime = TimeSpan.FromMilliseconds(250), EasingFunction = ease });
+            await Task.Delay(2100);
+            var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(520)) { EasingFunction = ease };
+            fade.Completed += (_, _) => IntroOverlay.Visibility = Visibility.Collapsed;
+            IntroOverlay.BeginAnimation(OpacityProperty, fade);
+        }
+        catch { IntroOverlay.Visibility = Visibility.Collapsed; }
+    }
+    private async Task SelfTestAsync()
+    {
+        var log = new System.Text.StringBuilder();
+        var dir = AppPaths.DataDir;
+        try { Directory.CreateDirectory(dir); } catch { }
+        log.AppendLine($"BRLauncher selftest {DateTime.Now:u}");
+        await Task.Delay(1500);
+        var names = new[] { "Início", "Gráficos", "PC Setup", "Runtimes", "Mods", "Avançado", "Logs", "Configurações", "Volante", "Tarefas" };
+        void Shot(string fileName)
+        {
+            var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            bmp.Render(this);
+            var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bmp));
+            using var fs = File.Create(Path.Combine(dir, fileName));
+            enc.Save(fs);
+        }
+        for (int i = 0; i < _pages.Length; i++)
+        {
+            try
+            {
+                NavigateTo(i);
+                var t0 = PageTitle.Text;
+                await Task.Delay(i is 2 or 3 ? 4000 : 2000);
+                var sb = new System.Text.StringBuilder();
+                foreach (var nm in new[] { "SetupStatus", "SetupList", "PrepStatus", "RuntimesStatus", "ModsStatus", "AdvancedStatus", "WheelAsiStatus", "WheelFolderStatus", "WheelToggleButton", "TasksSummaryText", "TasksList" })
+                    if (FindName(nm) is FrameworkElement fe)
+                        sb.Append($"{nm}={(fe is System.Windows.Controls.TextBlock tb ? tb.Text : fe is Panel pn ? pn.Children.Count + " itens" : "?")}; ");
+                log.AppendLine($"    conteúdo: {sb}");
+                Shot($"selftest_{i}.png");
+                if (i == 0)
+                {
+                    // novos menus do Início: seleção do Jogar e seleção de shaders
+                    ToggleHomeMenu(PlayMenuOverlay);
+                    await Task.Delay(300);
+                    Shot("selftest_0b.png");
+                    ToggleHomeMenu(ShaderMenuOverlay);
+                    await Task.Delay(300);
+                    Shot("selftest_0c.png");
+                    CloseHomeMenus();
+                }
+                if (i == 7)
+                {
+                    // rodapé de Configurações (cartão de atualizações)
+                    PageSettings.ScrollToVerticalOffset(PageSettings.ScrollableHeight);
+                    await Task.Delay(450);
+                    Shot("selftest_7b.png");
+                }
+                log.AppendLine($"[{i}] {names[i]}: OK (título '{PageTitle.Text}')");
+            }
+            catch (Exception ex) { log.AppendLine($"[{i}] {names[i]}: ERRO {ex.GetType().Name}: {ex.Message}"); }
+        }
+        try
+        {
+            var branded = GameRunner.LaunchExe(_cfg);
+            var original = GameRunner.VodkaExe(_cfg);
+            bool same = branded != null && original != null && File.Exists(branded) && File.Exists(original) &&
+                        Path.GetFileName(branded).Equals("BRLauncherGame.exe", StringComparison.OrdinalIgnoreCase) &&
+                        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(branded))) ==
+                        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(original)));
+            log.AppendLine($"nome-processo: {(same ? "OK" : "FALHA")} (BRLauncherGame.exe idêntico ao vodka.exe; janela = {GameRunner.WindowTitle})");
+        }
+        catch (Exception ex) { log.AppendLine("nome-processo: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
+            var (uok, udetail) = UpdateService.SelfTest();
+            log.AppendLine($"atualizacoes: {(uok ? "OK" : "FALHA")} ({udetail})");
+        }
+        catch (Exception ex) { log.AppendLine("atualizacoes: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
+            var layoutOk = Math.Abs(PlayButton.ActualWidth - 186) < 2 && Math.Abs(HomeUpdateButton.ActualWidth - 138) < 2 &&
+                           Math.Abs(HomeShaderButton.ActualWidth - 138) < 2 && Math.Abs(StopButton.ActualWidth - 332) < 2;
+            ToggleHomeMenu(PlayMenuOverlay);
+            var open1 = PlayMenuOverlay.Visibility == Visibility.Visible && ShaderMenuOverlay.Visibility == Visibility.Collapsed;
+            ToggleHomeMenu(ShaderMenuOverlay);
+            var open2 = ShaderMenuOverlay.Visibility == Visibility.Visible && PlayMenuOverlay.Visibility == Visibility.Collapsed;
+            CloseHomeMenus();
+            var closed = PlayMenuOverlay.Visibility == Visibility.Collapsed && ShaderMenuOverlay.Visibility == Visibility.Collapsed;
+            var ok = layoutOk && open1 && open2 && closed && HomeStatus != null;
+            log.AppendLine($"inicio: {(ok ? "OK" : "FALHA")} (layout {PlayButton.ActualWidth:0}×{PlayButton.ActualHeight:0} + {HomeUpdateButton.ActualWidth:0}×{HomeUpdateButton.ActualHeight:0} + {HomeShaderButton.ActualWidth:0}×{HomeShaderButton.ActualHeight:0}, Stop {StopButton.ActualWidth:0}; menu Jogar={open1}, menu Shaders={open2}, fecham={closed})");
+        }
+        catch (Exception ex) { log.AppendLine("inicio: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
+            var (tok, tdetail) = RuntimeTweaksService.SelfTest(_cfg);
+            log.AppendLine($"camera: {(tok ? "OK" : "FALHA")} ({tdetail})");
+        }
+        catch (Exception ex) { log.AppendLine("camera: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
+            var (jok, jdetail) = GameAssemblyService.SelfTest(_cfg);
+            log.AppendLine($"juncao: {(jok ? "OK" : "FALHA")} ({jdetail})");
+        }
+        catch (Exception ex) { log.AppendLine("juncao: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try { File.WriteAllText(Path.Combine(dir, "selftest.log"), log.ToString()); } catch { }
+        Application.Current.Shutdown();
+    }
+
+    // ============================================================
+    //  Efeitos 3D do herói
+    // ============================================================
+    private void Hero_MouseMove(object sender, MouseEventArgs e)
+    {
+        var p = e.GetPosition(HeroScene);
+        _scene.SetPointer(p, HeroScene.ActualWidth, HeroScene.ActualHeight);
+    }
+
+    private void Hero_MouseLeave(object sender, MouseEventArgs e) => _scene.ClearPointer();
+
+    // ============================================================
+    //  Navegação / janela
+    // ============================================================
+    private void Nav_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ToggleButton clicked) return;
+        if (!int.TryParse(clicked.Tag?.ToString(), out var index)) return;
+        NavigateTo(index);
+    }
+    private void NavigateTo(int index)
+    {
+        if (index < 0 || index >= _pages.Length) return;
+        CloseHomeMenus();
+
+        var changed = _pages[index].Visibility != Visibility.Visible;
+
+        for (int i = 0; i < _nav.Length; i++)
+        {
+            _nav[i].IsChecked = i == index;
+            _pages[i].Visibility = i == index ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        if (changed) Fx.PlayEnter(_pages[index], 8, 18);
+        if (index != 0) _scene.ClearPointer();
+
+        PageTitle.Text = index switch
+        {
+            0 => "Início",
+            1 => "Gráficos",
+            2 => "PC Setup",
+            3 => "Runtimes",
+            4 => "Mods",
+            5 => "Avançado",
+            6 => "Logs",
+            7 => "Configurações",
+            8 => "Volante · Wheel Bridge",
+            _ => "Tarefas · Progresso em tempo real"
+        };
+
+        if (index == 2 && changed) _ = RefreshSetupAsync();
+        if (index == 3 && changed && !_runtimesVerified) _ = RefreshRuntimesAsync();
+        if (index == 4 && changed) RefreshMods();
+        if (index == 5 && changed) LoadAdvancedIntoUi();
+        if (index == 8 && changed) { WheelStatus.Text = ""; RefreshWheelPage(); }
+        if (index == 9 && changed) { _tasksVersion = -1; RefreshTasksTick(); }
+    }
+
+    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximize();
+            return;
+        }
+        if (e.ButtonState == MouseButtonState.Pressed)
+        {
+            try { DragMove(); } catch { }
+        }
+    }
+
+    private void Min_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void Max_Click(object sender, RoutedEventArgs e) => ToggleMaximize();
+
+    private void ToggleMaximize() =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    // ============================================================
+    //  Início
+    // ============================================================
+    // Botão JOGAR: abre a seleção (Jogar agora / Carregar shaders e jogar).
+    private void Play_Click(object sender, RoutedEventArgs e)
+    {
+        if (_runtimeUpdating || _closingForUpdate)
+        {
+            ShowInfo("A atualização do runtime VODKA está sendo aplicada. Aguarde alguns instantes.");
+            return;
+        }
+        if (GameRunner.IsRunning)
+        {
+            ShowInfo("O jogo já está em execução.");
+            return;
+        }
+        if (_prepRun != null && _prepRun.IsRunning)
+        {
+            ShowInfo("A preparação de shaders já está em andamento. Aguarde terminar (o progresso está em PC Setup).");
+            return;
+        }
+        ToggleHomeMenu(PlayMenuOverlay);
+    }
+
+    // Botão CARREGAR SHADERS ao lado do Jogar: escolhe o modo e prepara sem abrir o jogo.
+    private void HomeShader_Click(object sender, RoutedEventArgs e)
+    {
+        if (GameRunner.IsRunning)
+        {
+            ShowInfo("Feche o jogo antes de carregar shaders.");
+            return;
+        }
+        if (_prepRun != null && _prepRun.IsRunning)
+        {
+            ShowInfo("A preparação de shaders já está em andamento. Aguarde terminar (o progresso está em PC Setup).");
+            return;
+        }
+        ToggleHomeMenu(ShaderMenuOverlay);
+    }
+
+    private void HomeMenuBackdrop_Click(object sender, MouseButtonEventArgs e) => CloseHomeMenus();
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && (PlayMenuOverlay.Visibility == Visibility.Visible || ShaderMenuOverlay.Visibility == Visibility.Visible))
+        {
+            CloseHomeMenus();
+            e.Handled = true;
+        }
+    }
+
+    private void ToggleHomeMenu(Grid overlay)
+    {
+        var other = ReferenceEquals(overlay, PlayMenuOverlay) ? ShaderMenuOverlay : PlayMenuOverlay;
+        other.Visibility = Visibility.Collapsed;
+        overlay.Visibility = overlay.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void CloseHomeMenus()
+    {
+        if (PlayMenuOverlay != null) PlayMenuOverlay.Visibility = Visibility.Collapsed;
+        if (ShaderMenuOverlay != null) ShaderMenuOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    private async void PlayMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.Tag is not string tag) return;
+        CloseHomeMenus();
+        if (tag == "now")
+        {
+            await StartGameNowAsync();
+            return;
+        }
+        if (tag.StartsWith("shaders:", StringComparison.Ordinal))
+            await RunShaderPrepFlowAsync(tag["shaders:".Length..], launchAfter: true);
+    }
+
+    private async void ShaderMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.Tag is not string mode) return;
+        CloseHomeMenus();
+        await RunShaderPrepFlowAsync(mode, launchAfter: false);
+    }
+
+    // Botão ATUALIZAR ao lado do Jogar: verifica e, se houver novidade, pergunta antes de aplicar.
+    private async void HomeUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        CloseHomeMenus();
+        if (_updatesBusy || _updateCheckRunning) return;
+        UpdateOptionsFromUi(save: true);
+        if (!await RunUpdateCheckAsync(manual: true)) return;
+
+        if (_launcherUpdate == null && _runtimeUpdate == null)
+        {
+            ShowInfo(UpdateStatus.Text);
+            UpdateHomeButtonsState();
+            return;
+        }
+
+        if (_runtimeUpdate != null)
+        {
+            if (_cfg.AutoInstallRuntimeUpdates) await HandleRuntimeAutoInstallAsync(announcePending: true);
+            else ShowInfo($"Runtime VODKA {_runtimeUpdate.Version} disponível. Ligue \"Instalar runtime VODKA sozinho\" em Configurações → Atualizações ou use o botão Atualizar runtime VODKA.");
+        }
+
+        if (_launcherUpdate != null)
+        {
+            var info = _launcherUpdate;
+            var answer = MessageBox.Show(this,
+                $"Nova versão do BRLauncher disponível: {info.Version} (atual {UpdateService.AppVersion}).\n\n" +
+                "Baixar agora, conferir SHA-256, trocar o executável com backup em Backups\\ e reiniciar o BRLauncher?",
+                "BRLauncher", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Yes) await InstallLauncherUpdateAsync();
+        }
+        else if (_runtimeUpdate != null && GameRunner.IsRunning)
+        {
+            ShowInfo($"Runtime VODKA {_runtimeUpdate.Version} será instalado automaticamente assim que o jogo fechar.");
+        }
+        UpdateHomeButtonsState();
+    }
+
+    /// <summary>Inicia o jogo agora com as configurações atuais (usado por "Jogar agora" e após preparar shaders).</summary>
+    private async Task<bool> StartGameNowAsync()
+    {
+        if (_runtimeUpdating || _closingForUpdate)
+        {
+            ShowInfo("A atualização do runtime VODKA está sendo aplicada. Aguarde alguns instantes.");
+            return false;
+        }
+        if (GameRunner.IsRunning)
+        {
+            ShowInfo("O jogo já está em execução.");
+            return false;
+        }
+
+        var task = TaskCenter.Begin("Iniciar jogo", "JOGO");
+        task.Report(8, "Salvando configurações atuais...");
+        SaveConfigFromUi(silent: true);
+
+        // Junta a build (dados .rpf) com a pasta do executável (early_xmas): o runtime VODKA exige
+        // game_scarlett_master.exe + .pad na mesma pasta dos dados do jogo.
+        task.Report(24, "Unindo build + pasta do executável (early_xmas) e validando o jogo...");
+        var assembly = await Task.Run(() => GameAssemblyService.EnsureReady(_cfg));
+        if (!assembly.Ok)
+        {
+            task.Fail(assembly.Message);
+            MessageBox.Show(this, assembly.Message, "BRLauncher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+        _cfg.Save();
+        if (GameDirBox != null) GameDirBox.Text = _cfg.GameDir;
+        if (ExecPackBox != null) ExecPackBox.Text = _cfg.ExecPackDir;
+        if (AssembleStatus != null) { AssembleStatus.Text = assembly.Message; AssembleStatus.Foreground = Good; }
+
+        task.Report(52, "Executável conferido na build. Iniciando pelo BRLauncherGame.exe...");
+        var (ok, error) = GameRunner.Start(_cfg);
+        if (!ok)
+        {
+            task.Fail(error);
+            MessageBox.Show(this, error, "BRLauncher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+
+        task.Report(82, "Jogo iniciado — aguardando o runtime abrir...");
+        SetGameStatus(running: true);
+        RefreshStats();
+
+        // igual ao autoMinimize do BRLauncher: sai da frente quando o jogo abre
+        await Task.Delay(1500);
+        var alive = GameRunner.IsRunning;
+        task.Complete(alive
+            ? "Missão dada é missão cumprida: jogo em execução pelo BRLauncher. Prioridade de sessão ativada."
+            : "Comando de início enviado ao BRLauncher.");
+        if (alive) WindowState = WindowState.Minimized;
+        return true;
+    }
+
+    private void Stop_Click(object sender, RoutedEventArgs e)
+    {
+        if (!GameRunner.IsRunning)
+        {
+            SetGameStatus(running: false);
+            return;
+        }
+
+        var answer = MessageBox.Show(this, "Fechar o jogo agora?", "BRLauncher",
+            MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        var task = TaskCenter.Begin("Fechar jogo", "JOGO");
+        task.Report(20, "Enviando pedido de fechamento ao jogo e ao BRLauncher...");
+        GameRunner.Stop();
+        task.Report(80, "Finalizando sessão...");
+        SetGameStatus(running: false);
+        RefreshStats();
+        task.Complete("Fechamento solicitado. O Windows conclui o encerramento dos processos.");
+    }
+
+    private void Profile_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button) return;
+        var profile = button.Tag?.ToString();
+        if (string.IsNullOrWhiteSpace(profile)) return;
+
+        var path = SettingsService.FindSettingsPath(_cfg.DataDir);
+        if (!File.Exists(path))
+        {
+            ShowInfo($"settings.ini não encontrado em:\n{path}");
+            return;
+        }
+
+        var task = TaskCenter.Begin($"Aplicar perfil {profile}", "PERFIS");
+        task.Report(15, "Preparando opções de lançamento e backup do settings.ini...");
+
+        // Os perfis PC Fraco e Hardcore também ajustam as opções de lançamento (RT, console, resolução, ultrawide).
+        // As opções anteriores ficam guardadas e são restauradas ao escolher qualquer outro perfil.
+        var previous = _cfg.LastProfile;
+        var weak = profile == SettingsService.WeakProfile;
+        var hardcore = profile == SettingsService.HardcoreProfile;
+        var low = weak || hardcore;
+        var wasLow = previous == SettingsService.WeakProfile || previous == SettingsService.HardcoreProfile;
+        var launchChanged = false;
+
+        if (low)
+        {
+            if (!wasLow) _cfg.SavedLaunch = LaunchSnapshot.Capture(_cfg);
+            _cfg.Console = "series-s";
+            _cfg.Rt = "off";
+            _cfg.Resolution = hardcore ? "1280x720" : "1920x1080";
+            _cfg.Ultrawide = false;
+            launchChanged = true;
+        }
+        else if (wasLow && _cfg.SavedLaunch != null)
+        {
+            _cfg.SavedLaunch.RestoreTo(_cfg);
+            _cfg.SavedLaunch = null;
+            launchChanged = true;
+        }
+
+        task.Report(45, "Fazendo backup e gravando o perfil no settings.ini...");
+        var backup = SettingsService.ApplyProfile(path, profile);
+        _cfg.LastProfile = profile;
+        task.Report(75, "Salvando configuração do BRLauncher...");
+        _cfg.Save();
+
+        task.Report(90, "Atualizando perfis, gráficos e herói...");
+        LoadGraphicsIntoUi();
+        if (launchChanged) LoadConfigIntoUi();
+        RefreshHero();
+
+        var restored = launchChanged && !low ? " · opções de lançamento restauradas" : "";
+        var resultText = GameRunner.IsRunning
+            ? $"Perfil \"{profile}\" salvo{restored}. Reinicie o jogo para aplicar."
+            : $"Perfil \"{profile}\" aplicado{restored}." + (backup != null ? " Backup salvo em Backups\\." : "");
+        SaveStatus.Text = resultText;
+        task.Complete(resultText);
+    }
+
+    // ============================================================
+    //  Escanear PC → melhor perfil automático
+    // ============================================================
+    private async void MemoryOptimize_Click(object sender, RoutedEventArgs e)
+    {
+        if (MemoryOptimizeButton != null) MemoryOptimizeButton.IsEnabled = false;
+        var task = TaskCenter.Begin("Otimizar RAM", "SISTEMA");
+        task.Report(25, "Coletando memória do próprio BRLauncher...");
+        try
+        {
+            var result = MemoryOptimizer.OptimizeLauncher();
+            var text = MemoryOptimizer.Format(result);
+            task.Report(85, $"Coleta concluída: {text}");
+            ProfilesHint.Text = $"▸ RAM: {text}. Não foi alterada a memória do jogo.";
+            ProfilesHint.Foreground = Good;
+            if (MemoryOptimizeLabel != null) MemoryOptimizeLabel.Text = "RAM OTIMIZADA";
+            await Task.Delay(2200);
+            task.Complete($"RAM otimizada: {text}. A memória do jogo não foi alterada.");
+        }
+        catch (Exception ex)
+        {
+            task.Fail("Otimização de RAM não disponível: " + ex.Message);
+            ProfilesHint.Text = "▸ Otimização de RAM não disponível: " + ex.Message;
+            ProfilesHint.Foreground = Warn;
+        }
+        finally
+        {
+            if (MemoryOptimizeLabel != null) MemoryOptimizeLabel.Text = "OTIMIZAR RAM";
+            if (MemoryOptimizeButton != null) MemoryOptimizeButton.IsEnabled = true;
+        }
+    }
+    private async void ScanPc_Click(object sender, RoutedEventArgs e)
+    {
+        if (_scanning) return;
+
+        var path = SettingsService.FindSettingsPath(_cfg.DataDir);
+        if (!File.Exists(path))
+        {
+            ShowInfo($"settings.ini não encontrado em:\n{path}");
+            return;
+        }
+
+        _scanning = true;
+        var task = TaskCenter.Begin("Escanear PC", "HARDWARE");
+        task.Report(3, "Iniciando escaneamento do PC...");
+        ScanPcButton.IsEnabled = false;
+        ScanPcLabel.Text = "ESCANEANDO...";
+        ProfilesHint.Foreground = ScanProgressBrush;
+        ProfilesHint.ToolTip = null;
+        ProfilesHint.Text = "▸ Iniciando escaneamento do PC...";
+
+        try
+        {
+            var progress = new Progress<string>(msg =>
+            {
+                ProfilesHint.Text = "▸ " + msg;
+                var pct = msg.StartsWith("Lendo GPU", StringComparison.Ordinal) ? 8
+                    : msg.StartsWith("GPU:", StringComparison.Ordinal) ? 28
+                    : msg.StartsWith("RAM ", StringComparison.Ordinal) ? 50
+                    : msg.StartsWith("Calculando", StringComparison.Ordinal) ? 82
+                    : 35;
+                task.Report(pct, msg);
+            });
+            var hw = await Task.Run(() => HardwareScanner.Scan(_cfg.VodkaRoot, progress));
+            task.Report(88, "Calculando o perfil e os ajustes ideais para este hardware...");
+            var rec = HardwareAdvisor.Recommend(hw);
+
+            // deixa a última etapa visível antes de mostrar o resultado
+            await Task.Delay(350);
+
+            task.Report(93, $"Aplicando perfil recomendado: {rec.Profile} · salvando backup do settings.ini...");
+            var backup = SettingsService.ApplyTune(path, rec);
+
+            // adota as opções de lançamento recomendadas para este hardware.
+            // Se o PC for fraco, guarda as opções atuais para voltarem ao escolher outro perfil depois.
+            if (rec.Profile == SettingsService.WeakProfile)
+            {
+                if (_cfg.LastProfile != SettingsService.WeakProfile && _cfg.LastProfile != SettingsService.HardcoreProfile && _cfg.SavedLaunch == null)
+                    _cfg.SavedLaunch = LaunchSnapshot.Capture(_cfg);
+            }
+            else
+            {
+                _cfg.SavedLaunch = null;
+            }
+
+            _cfg.Console = rec.Console;
+            _cfg.Resolution = rec.Resolution;
+            _cfg.Ultrawide = rec.Ultrawide;
+            _cfg.Rt = rec.Rt;
+            _cfg.LastProfile = rec.Profile;
+
+            var when = DateTime.Now.ToString("dd/MM HH:mm");
+            _cfg.LastScan = new LastScanInfo
+            {
+                Date = when,
+                Hardware = rec.HardwareLine,
+                Applied = rec.AppliedLine,
+                Profile = rec.Profile,
+                Details = rec.Details
+            };
+            task.Report(97, "Salvando configuração e atualizando a interface...");
+            _cfg.Save();
+
+            LoadGraphicsIntoUi();
+            LoadConfigIntoUi();
+            RefreshHero();
+
+            var summary = $"{when} · {rec.HardwareLine} → {rec.AppliedLine}";
+            if (rec.Notes.Count > 0) summary += " · ⚠ " + rec.Notes[0];
+            var details = rec.Details +
+                          (backup != null ? $"\nBackup: Backups\\{Path.GetFileName(backup)}" : "");
+
+            if (!_scanning) return; // usuário fechou a janela durante o escaneamento
+            ProfilesHint.Text = summary;
+            ProfilesHint.Foreground = ScanDoneBrush;
+            ProfilesHint.ToolTip = details;
+            SaveStatus.Text = GameRunner.IsRunning
+                ? $"Escanear PC: perfil \"{rec.Profile}\" adotado. Reinicie o jogo para aplicar."
+                : $"Escanear PC: perfil \"{rec.Profile}\" adotado e salvo no settings.ini.";
+            task.Complete($"{rec.Profile} adotado · {rec.HardwareLine} · {rec.AppliedLine}" +
+                          (backup != null ? $" · backup {Path.GetFileName(backup)}" : ""));
+        }
+        catch (Exception ex)
+        {
+            task.Fail("Falha no escaneamento: " + ex.Message);
+            ProfilesHint.Text = "Falha no escaneamento: " + ex.Message;
+            ProfilesHint.Foreground = Warn;
+            ProfilesHint.ToolTip = null;
+        }
+        finally
+        {
+            _scanning = false;
+            ScanPcButton.IsEnabled = true;
+            ScanPcLabel.Text = "ESCANEAR PC";
+        }
+    }
+
+    private void ShowLastScan()
+    {
+        var last = _cfg.LastScan;
+        if (last == null || string.IsNullOrWhiteSpace(last.Applied) || _scanning) return;
+
+        ProfilesHint.Text = $"{last.Date} · {last.Hardware} → {last.Applied}";
+        ProfilesHint.Foreground = ScanDoneBrush;
+        ProfilesHint.ToolTip = string.IsNullOrWhiteSpace(last.Details)
+            ? null
+            : $"Último escaneamento ({last.Date})\n{last.Details}";
+    }
+
+    // ============================================================
+    //  Gráficos
+    // ============================================================
+    private void LoadGraphicsIntoUi()
+    {
+        var path = SettingsService.FindSettingsPath(_cfg.DataDir);
+        if (!File.Exists(path))
+        {
+            SaveStatus.Text = "settings.ini ainda não existe — abra o jogo uma vez.";
+            return;
+        }
+
+        var s = SettingsService.Load(path);
+
+        SelectTag(UpscalerCombo, s.Upscaler);
+        SelectTag(UpscalerModeCombo, s.UpscalerMode);
+        SelectTag(FrameGenTypeCombo, s.FrameGenerator);
+        SelectTag(FrameGenCombo, s.FrameGeneration);
+        SelectTag(ReflexCombo, s.Reflex);
+        SelectTag(NrScaleCombo, s.NeuralScale);
+        SelectTag(TextureDetailCombo, s.TextureDetail);
+        SelectTag(ShadowCombo, s.DirectionalShadow);
+        SelectTag(VolumetricsCombo, s.Volumetrics);
+        SelectTag(WaterCombo, s.Water);
+        SelectTag(ReflectionCombo, s.Reflection);
+        SelectTag(MirrorCombo, s.Mirror);
+        SelectTag(LightingCombo, s.Lighting);
+        SelectTag(ParticleCombo, s.Particle);
+        SelectTag(TreeCombo, s.Tree);
+
+        FrameWarpSwitch.IsChecked = s.FrameWarp;
+        NrSwitch.IsChecked = s.NeuralRendering;
+        RrSwitch.IsChecked = s.RayReconstruction;
+        HdrSwitch.IsChecked = s.Hdr;
+        HeatHazeSwitch.IsChecked = s.HeatHaze;
+
+        RefreshHero();
+        UpdateResolutionLabels();
+    }
+
+    private void SaveGraphics_Click(object sender, RoutedEventArgs e)
+    {
+        var path = SettingsService.FindSettingsPath(_cfg.DataDir);
+        if (!File.Exists(path))
+        {
+            ShowInfo($"settings.ini não encontrado em:\n{path}");
+            return;
+        }
+
+        var task = TaskCenter.Begin("Salvar ajustes gráficos", "GRÁFICOS");
+        task.Report(20, "Lendo settings.ini atual...");
+        var s = SettingsService.Load(path);
+
+        s.Upscaler = SelectedTag(UpscalerCombo);
+        s.UpscalerMode = SelectedTag(UpscalerModeCombo);
+        s.FrameGenerator = SelectedTag(FrameGenTypeCombo);
+        s.FrameGeneration = SelectedTag(FrameGenCombo);
+        s.Reflex = SelectedTag(ReflexCombo);
+        s.NeuralScale = SelectedTag(NrScaleCombo);
+        s.TextureDetail = SelectedTag(TextureDetailCombo);
+        s.DirectionalShadow = SelectedTag(ShadowCombo);
+        s.Volumetrics = SelectedTag(VolumetricsCombo);
+        s.Water = SelectedTag(WaterCombo);
+        s.Reflection = SelectedTag(ReflectionCombo);
+        s.Mirror = SelectedTag(MirrorCombo);
+        s.Lighting = SelectedTag(LightingCombo);
+        s.Particle = SelectedTag(ParticleCombo);
+        s.Tree = SelectedTag(TreeCombo);
+
+        s.FrameWarp = FrameWarpSwitch.IsChecked == true;
+        s.NeuralRendering = NrSwitch.IsChecked == true;
+        s.RayReconstruction = RrSwitch.IsChecked == true;
+        s.Hdr = HdrSwitch.IsChecked == true;
+        s.HeatHaze = HeatHazeSwitch.IsChecked == true;
+
+        task.Report(70, "Gravando settings.ini...");
+        SettingsService.Save(s, path);
+        task.Report(90, "Atualizando o herói com o upscaler e o Neural Rendering ativos...");
+        RefreshHero();
+
+        SaveStatus.Text = GameRunner.IsRunning
+            ? "Salvo no settings.ini. Reinicie o jogo para aplicar."
+            : "Salvo no settings.ini.";
+        task.Complete(SaveStatus.Text);
+    }
+
+    private void ReloadGraphics_Click(object sender, RoutedEventArgs e)
+    {
+        LoadGraphicsIntoUi();
+        SaveStatus.Text = "Recarregado do settings.ini.";
+    }
+
+    private void RefreshHero()
+    {
+        HeroRes.Text = string.IsNullOrWhiteSpace(_cfg.Resolution) ? "—" : _cfg.Resolution.Replace('x', '×');
+        HeroTag.Text = _cfg.Console switch
+        {
+            "series-s" => "BRLAUNCHER · XBOX SERIES S",
+            _ => "BRLAUNCHER · XBOX SERIES X"
+        };
+
+        var path = SettingsService.FindSettingsPath(_cfg.DataDir);
+        if (!File.Exists(path)) return;
+
+        var s = SettingsService.Load(path);
+
+        HeroNr.Text = s.NeuralRendering ? $"DLSS 5 · NR {s.NeuralScale}" : "DLSS 5 · NR OFF";
+        HeroDlss.Text = $"{UpscalerName(s.Upscaler)} · {UpscalerLabel(s.UpscalerMode)}";
+        HeroFg.Text = s.FrameGeneration.Equals("off", StringComparison.OrdinalIgnoreCase)
+            ? "Frame Gen · OFF"
+            : $"Frame Gen · {s.FrameGeneration}";
+
+        // Aviso de perfil pesado em VRAM (16 GB com NR ligado não perdoa).
+        var warn = new List<string>();
+        var mode = s.UpscalerMode.ToLowerInvariant();
+        if (mode is "native" or "ultra quality")
+            warn.Add($"upscaler em {UpscalerLabel(s.UpscalerMode)}");
+        if (s.TextureDetail.Equals("full", StringComparison.OrdinalIgnoreCase))
+            warn.Add("texturas completas");
+        if (s.RayReconstruction)
+            warn.Add("Ray Reconstruction ligado");
+        if (s.NeuralRendering && s.NeuralScale.StartsWith("100"))
+            warn.Add($"NR 100% (modelo {FmtRes(ConfiguredResolution())})");
+
+        if (warn.Count > 0)
+        {
+            HeroWarn.Text = $"⚠ Perfil pesado em VRAM: {string.Join(" · ", warn)}. " +
+                            "Se o jogo travar ou cair para ~10 fps, aplique o perfil Qualidade, PC Fraco ou Hardcore.";
+            HeroWarn.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            HeroWarn.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private static string UpscalerName(string upscaler) => upscaler.ToLowerInvariant() switch
+    {
+        "fsr" => "FSR",
+        "xess" => "XeSS",
+        "off" => "TAAU",
+        _ => "DLSS"
+    };
+
+    private static string UpscalerLabel(string mode) => mode.ToLowerInvariant() switch
+    {
+        "native" => "Native",
+        "ultra quality" => "Ultra qualidade",
+        "quality" => "Qualidade",
+        "balanced" => "Equilibrado",
+        "performance" => "Desempenho",
+        "ultra performance" => "Ultra desempenho",
+        _ => mode
+    };
+
+    // ============================================================
+    //  Logs
+    // ============================================================
+    private void RefreshLogs()
+    {
+        if (LogAuto.IsChecked != true) return;
+
+        var text = LogReader.Tail();
+        if (string.IsNullOrEmpty(text))
+        {
+            _logRaw = "";
+            LogBox.Text = "launcher.log ainda não existe. Inicie o jogo pelo BRLauncher.";
+            return;
+        }
+
+        if (text == _logRaw)
+        {
+            ApplyLogFilter();
+            return;
+        }
+
+        _logRaw = text;
+        ApplyLogFilter();
+    }
+
+    private void ApplyLogFilter()
+    {
+        var filter = LogFilter.Text?.Trim() ?? "";
+        var shown = string.IsNullOrEmpty(filter)
+            ? _logRaw
+            : string.Join('\n', _logRaw.Split('\n')
+                .Where(l => l.Contains(filter, StringComparison.OrdinalIgnoreCase)));
+
+        if (LogBox.Text == shown) return;
+
+        var offset = LogBox.VerticalOffset;
+        var wasAtEnd = offset >= LogBox.ExtentHeight - LogBox.ViewportHeight - 2;
+
+        LogBox.Text = shown;
+        LogBox.UpdateLayout();
+
+        if (wasAtEnd) LogBox.ScrollToEnd();
+        else LogBox.ScrollToVerticalOffset(offset);
+    }
+
+    private void LogFilter_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        LogFilterHint.Visibility = string.IsNullOrEmpty(LogFilter.Text) ? Visibility.Visible : Visibility.Collapsed;
+        ApplyLogFilter();
+    }
+
+    private void OpenLogs_Click(object sender, RoutedEventArgs e)
+    {
+        var path = LogReader.LogPath;
+        try
+        {
+            if (File.Exists(path))
+                Process.Start("explorer.exe", $"/select,\"{path}\"");
+            else
+                Process.Start("explorer.exe", $"\"{Path.GetDirectoryName(path)}\"");
+        }
+        catch { }
+    }
+
+    // ============================================================
+    //  Desempenho
+    // ============================================================
+    private void OpenAdvanced_Click(object sender, RoutedEventArgs e) => TryStart("SystemPropertiesAdvanced.exe");
+
+    private void OpenPerfOptions_Click(object sender, RoutedEventArgs e) => TryStart("SystemPropertiesPerformance.exe");
+
+    // ============================================================
+    //  Configurações
+    // ============================================================
+    private void LoadConfigIntoUi()
+    {
+        _loadingConfigUi = true;
+        try
+        {
+            GameDirBox.Text = _cfg.GameDir;
+            ExecPackBox.Text = _cfg.ExecPackDir;
+            VodkaRootBox.Text = _cfg.VodkaRoot;
+            DataDirBox.Text = _cfg.DataDir;
+            CacheDirBox.Text = _cfg.CacheDir;
+            ModsDirBox.Text = _cfg.ModsDir;
+            ResolutionBox.Text = _cfg.Resolution;
+            FrameRateBox.Text = _cfg.FrameRate.ToString();
+            LanguageBox.Text = _cfg.Language;
+
+            SelectTag(ConsoleCombo, _cfg.Console);
+            SelectTag(RtCombo, _cfg.Rt);
+
+            VsyncSwitch.IsChecked = _cfg.Vsync;
+            UltrawideSwitch.IsChecked = _cfg.Ultrawide;
+            TearingSwitch.IsChecked = _cfg.AllowTearing;
+            AsyncSwitch.IsChecked = _cfg.AsyncCompute;
+
+            UpdateFeedBox.Text = _cfg.UpdateFeed;
+            AutoCheckUpdatesSwitch.IsChecked = _cfg.AutoCheckUpdates;
+            AutoRuntimeUpdatesSwitch.IsChecked = _cfg.AutoInstallRuntimeUpdates;
+            AutoLauncherUpdatesSwitch.IsChecked = _cfg.AutoInstallLauncherUpdates;
+            RefreshVersionLabels();
+            UpdateResolutionLabels();
+            UpdateUpdateButtonsState();
+        }
+        finally { _loadingConfigUi = false; }
+    }
+
+    // ============================================================
+    //  Resolução proporcional (rótulos dinâmicos de perfis, upscaling e NR)
+    // ============================================================
+    private static bool TryParseResolution(string? text, out int w, out int h)
+    {
+        w = 0; h = 0;
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var m = System.Text.RegularExpressions.Regex.Match(text, @"(\d+)\s*[x×*]\s*(\d+)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        if (!m.Success) return false;
+        return int.TryParse(m.Groups[1].Value, out w) && int.TryParse(m.Groups[2].Value, out h) && w > 0 && h > 0;
+    }
+
+    private (int W, int H) ConfiguredResolution()
+    {
+        if (TryParseResolution(ResolutionBox?.Text, out var w, out var h)) return (w, h);
+        if (TryParseResolution(_cfg?.Resolution, out w, out h)) return (w, h);
+        return (3440, 1440);
+    }
+
+    private static (int W, int H) ScaleRes((int W, int H) r, double f) =>
+        ((int)Math.Round(r.W * f, MidpointRounding.AwayFromZero),
+         (int)Math.Round(r.H * f, MidpointRounding.AwayFromZero));
+
+    private static string FmtRes((int W, int H) r) => $"{r.W}×{r.H}";
+
+    private static readonly string[] UpModeNames = { "Native (DLAA)", "Ultra qualidade", "Qualidade", "Equilibrado", "Desempenho", "Ultra desempenho" };
+    private static readonly double[] UpModeRatios = { 1.0, 0.77, 2.0 / 3.0, 0.58, 0.50, 1.0 / 3.0 };
+
+    private void ResolutionBox_TextChanged(object sender, TextChangedEventArgs e) => UpdateResolutionLabels();
+
+    private void UpdateResolutionLabels()
+    {
+        if (ResolutionBox == null) return;
+        var cfgRes = ConfiguredResolution();
+        var res = FmtRes(cfgRes);
+
+        // Modo de upscaling: resolução interna aproximada para a resolução configurada.
+        var modeItems = new[] { UpModeNative, UpModeUltraQuality, UpModeQuality, UpModeBalanced, UpModePerformance, UpModeUltraPerformance };
+        for (var i = 0; i < modeItems.Length && i < UpModeRatios.Length; i++)
+        {
+            var item = modeItems[i];
+            if (item == null) continue;
+            item.Content = $"{UpModeNames[i]} · {FmtRes(ScaleRes(cfgRes, UpModeRatios[i]))}";
+        }
+        var q = FmtRes(ScaleRes(cfgRes, 2.0 / 3.0));
+        var b = FmtRes(ScaleRes(cfgRes, 0.58));
+        var p = FmtRes(ScaleRes(cfgRes, 0.50));
+        if (UpscalerModeHint != null)
+            UpscalerModeHint.Text = $"Interno em {res}: Qualidade {q} · Equilibrado {b} · Desempenho {p}.";
+
+        // Escala do modelo NR (100/75/50/25%).
+        var nr100 = FmtRes(cfgRes);
+        var nr75 = FmtRes(ScaleRes(cfgRes, 0.75));
+        var nr50 = FmtRes(ScaleRes(cfgRes, 0.50));
+        var nr25 = FmtRes(ScaleRes(cfgRes, 0.25));
+        if (NrScale100Item != null) NrScale100Item.Content = $"100% · {nr100}";
+        if (NrScale75Item != null) NrScale75Item.Content = $"75% · {nr75}";
+        if (NrScale50Item != null) NrScale50Item.Content = $"50% · {nr50}";
+        if (NrScale25Item != null) NrScale25Item.Content = $"25% · {nr25}";
+        if (NrScaleHint != null)
+            NrScaleHint.Text = $"Presets válidos: 25, 50, 75 e 100%. 100% = {res}.";
+
+        if (NrResReference != null)
+        {
+            var label = new SolidColorBrush(Color.FromRgb(0xFF, 0xC6, 0xE4));
+            NrResReference.Inlines.Clear();
+            var pairs = new[] { ("100%", nr100), ("75%", nr75), ("50%", nr50), ("25%", nr25) };
+            for (var i = 0; i < pairs.Length; i++)
+            {
+                if (i > 0) NrResReference.Inlines.Add(new Run("  "));
+                NrResReference.Inlines.Add(new Run(pairs[i].Item1 + " ") { Foreground = label });
+                NrResReference.Inlines.Add(new Run(pairs[i].Item2));
+            }
+        }
+
+        // Cartões dos perfis (01–04 seguem a resolução configurada; PC Fraco força 1920×1080; Hardcore força 1280×720).
+        if (ProfileMaxRes != null) { ProfileMaxRes.Text = res; ProfileMaxHint.Text = $"NR 100% {nr100} · DLSS {q}"; }
+        if (ProfileQualityRes != null) { ProfileQualityRes.Text = res; ProfileQualityHint.Text = $"NR 75% {nr75} · DLSS {q}"; }
+        if (ProfileBalancedRes != null) { ProfileBalancedRes.Text = res; ProfileBalancedHint.Text = $"NR 50% {nr50} · DLSS {q}"; }
+        if (ProfilePerfRes != null) { ProfilePerfRes.Text = res; ProfilePerfHint.Text = $"NR off · DLSS {p}"; }
+        var weakRes = (W: 1920, H: 1080);
+        if (ProfileWeakRes != null)
+        {
+            ProfileWeakRes.Text = FmtRes(weakRes);
+            ProfileWeakHint.Text = $"tudo no mínimo · sem RT/NR · DLSS desempenho · interno {FmtRes(ScaleRes(weakRes, 0.50))}";
+        }
+        var hardcoreRes = (W: 1280, H: 720);
+        if (ProfileHardcoreRes != null)
+        {
+            ProfileHardcoreRes.Text = FmtRes(hardcoreRes);
+            ProfileHardcoreHint.Text = $"tudo no mínimo · DLSS desempenho · interno {FmtRes(ScaleRes(hardcoreRes, 0.50))}";
+        }
+    }
+
+    private void RefreshWheelInput()
+    {
+        if (WheelDirectionValue == null || WheelSpinTransform == null) return;
+        var r = _wheelReader.Poll();
+        UpdatePedalTelemetry(r);
+        if (!r.Connected)
+        {
+            WheelSpinTransform.Angle = 0;
+            WheelDirectionValue.Text = "AGUARDANDO VOLANTE";
+            WheelAxisValue.Text = "XInput: nenhum controle conectado";
+            WheelCalibrationValue.Text = r.Backend + " — conecte o HORI Force na USB";
+            return;
+        }
+
+        if (!r.Calibrated)
+        {
+            // primeiros ~250 ms: acha o repouso real do sensor (o HORI tem pequena deriva de centro)
+            WheelSpinTransform.Angle = 0;
+            WheelDirectionValue.Text = "CALIBRANDO CENTRO…";
+            WheelAxisValue.Text = $"{r.DeviceLabel} · LX bruto {r.RawAxis:+0;-0;0}";
+            WheelCalibrationValue.Text = "Solte o volante por um instante para eu aprender o ponto de repouso.";
+            return;
+        }
+
+        var angle = r.AngleDegrees;
+        WheelSpinTransform.Angle = angle;
+        // zona morta visual de 1,2° só para a agulha não tremer com o ruído do sensor em repouso
+        var shown = Math.Abs(angle) < 1.2 ? 0.0 : angle;
+        var side = shown > 0 ? "DIREITA" : shown < 0 ? "ESQUERDA" : "CENTRO";
+        var pct = (int)Math.Round(Math.Abs(r.Normalized) * 100);
+        WheelDirectionValue.Text = shown == 0 ? "CENTRO  ·  0°" : $"{side}  ·  {shown:+0;-0;0}°";
+        WheelAxisValue.Text = $"{r.DeviceLabel} · LX {r.RawAxis:+0;-0;0} · {(r.Normalized * 100):+0;-0;0}%";
+        WheelCalibrationValue.Text = $"Curso ±{r.MaxAngleDegrees:0}° ({r.RangeDegrees:0}° total) · centro calibrado em {r.CenterRaw:+0;-0;0} · posição {pct}%";
+    }
+
+    private const double PedalBarWidth = 190.0; // largura fixa das barras de pedal na página Volante
+
+    /// <summary>
+    /// Mostra os gatilhos do XInput (RT = acelerador, LT = freio) como barras de 0 a 100%, com o
+    /// valor bruto 0..255 ao lado. É só leitura/telemetria: o GTA VI lê o HORI direto pelo XInput
+    /// e não tem ajuste de sensibilidade do gatilho; o BRLauncher não altera a curva do jogo.
+    /// </summary>
+    private void UpdatePedalTelemetry(WheelInputReading r)
+    {
+        if (WheelThrottleFill == null || WheelBrakeFill == null) return;
+        var thr = r.Connected ? r.ThrottlePercent : 0;
+        var brk = r.Connected ? r.BrakePercent : 0;
+        WheelThrottleFill.Width = PedalBarWidth * thr / 100.0;
+        WheelBrakeFill.Width = PedalBarWidth * brk / 100.0;
+        WheelThrottleValue.Text = r.Connected ? $"{thr}%  RT {r.RawThrottle}" : "—  RT —";
+        WheelBrakeValue.Text = r.Connected ? $"{brk}%  LT {r.RawBrake}" : "—  LT —";
+    }
+
+    private void WheelRecenter_Click(object sender, RoutedEventArgs e)
+    {
+        _wheelReader.Recenter();
+        WheelDirectionValue.Text = "CALIBRANDO CENTRO…";
+        WheelCalibrationValue.Text = "Solte o volante por um instante…";
+    }
+
+    private void WheelScene_MouseMove(object sender, MouseEventArgs e) { if(WheelScene==null) return; var p=e.GetPosition(WheelScene); WheelTilt.AngleY=(p.X-WheelScene.ActualWidth/2)/18.0; WheelTilt.AngleX=-(p.Y-WheelScene.ActualHeight/2)/18.0; }
+    private void WheelScene_MouseLeave(object sender, MouseEventArgs e) { WheelTilt.AngleX=0; WheelTilt.AngleY=0; }
+
+    /// <summary>
+    /// Painel do Wheel Bridge original: só mostra o estado do pacote oficial e liga/desliga o .asi.
+    /// O WheelBridge.ini é do mod — o BRLauncher não grava nem altera esse arquivo.
+    /// </summary>
+    private void RefreshWheelPage()
+    {
+        var s = WheelBridgeService.Inspect(_cfg);
+        WheelModsPath.Text = $"Pasta de mods: {s.ModsDir}";
+
+        if (!s.Installed)
+        {
+            WheelAsiStatus.Text = "WheelBridge.asi · NÃO ENCONTRADO na pasta de mods";
+            WheelAsiStatus.Foreground = Bad;
+            WheelBadgeText.Text = "MOD AUSENTE";
+            WheelToggleButton.IsEnabled = false;
+            WheelToggleButton.Content = "Desativar mod";
+        }
+        else
+        {
+            var state = s.Enabled ? "ativo" : "desativado (.disabled)";
+            WheelAsiStatus.Text = s.AsiOfficial
+                ? $"WheelBridge.asi · oficial v{WheelBridgeService.Version} (SHA-256 confere) · {state}"
+                : $"WheelBridge.asi · ATENÇÃO: diferente do oficial v{WheelBridgeService.Version} · {state}";
+            WheelAsiStatus.Foreground = s.AsiOfficial ? Good : Bad;
+            WheelBadgeText.Text = s.AsiOfficial ? $"ORIGINAL · v{WheelBridgeService.Version}" : "ATENÇÃO · VERIFICAR";
+            WheelToggleButton.IsEnabled = true;
+            WheelToggleButton.Content = s.Enabled ? "Desativar mod" : "Ativar mod";
+        }
+
+        WheelIniStatus.Text = s.IniPresent
+            ? "WheelBridge.ini · presente (as opções são salvas pelo próprio mod)"
+            : "WheelBridge.ini · ausente (o mod recria o padrão ao iniciar)";
+        WheelIniStatus.Foreground = s.IniPresent ? Good : Warn;
+
+        WheelFolderStatus.Text = s.FolderOk
+            ? $"Pasta WheelBridge\\ · OK ({s.FolderFiles} arquivos: menu e skins oficiais)"
+            : "Pasta WheelBridge\\ · ausente ou incompleta (menu e skins do mod)";
+        WheelFolderStatus.Foreground = s.FolderOk ? Good : Bad;
+
+        WheelLiveReadout.Text = !s.Installed
+            ? $"WHEEL BRIDGE ORIGINAL · v{WheelBridgeService.Version} · AUSENTE"
+            : s.Enabled
+                ? $"WHEEL BRIDGE ORIGINAL · v{WheelBridgeService.Version} · ATIVO"
+                : $"WHEEL BRIDGE ORIGINAL · v{WheelBridgeService.Version} · DESATIVADO";
+    }
+
+    private void WheelToggle_Click(object sender, RoutedEventArgs e)
+    {
+        var before = WheelBridgeService.Inspect(_cfg);
+        if (!before.Installed) { WheelStatus.Text = "WheelBridge.asi não está na pasta de mods."; WheelStatus.Foreground = Bad; return; }
+        var task = TaskCenter.Begin(before.Enabled ? "Wheel Bridge · desativar mod" : "Wheel Bridge · ativar mod", "VOLANTE");
+        task.Report(45, "Renomeando WheelBridge.asi na pasta de mods oficial...");
+        var (ok, err) = WheelBridgeService.SetEnabled(_cfg, !before.Enabled);
+        RefreshWheelPage();
+        WheelStatus.Text = ok
+            ? (before.Enabled
+                ? "Wheel Bridge desativado (.asi.disabled). Reinicie o jogo para aplicar."
+                : "Wheel Bridge reativado. Reinicie o jogo para aplicar.")
+            : "Não foi possível alterar: " + err;
+        WheelStatus.Foreground = ok ? Good : Bad;
+        if (ok) task.Complete(WheelStatus.Text); else task.Fail(WheelStatus.Text);
+    }
+
+    private void WheelOpenMods_Click(object sender, RoutedEventArgs e)
+    {
+        var mods = WheelBridgeService.ModsFolder(_cfg);
+        Directory.CreateDirectory(mods);
+        TryStart("explorer.exe", $"\"{mods}\"");
+    }
+
+    private void WheelGuide_Click(object sender, RoutedEventArgs e) => TryStart(WheelBridgeService.RepoUrl);
+
+    // ============================================================
+    //  Tarefas · progresso em tempo real
+    // ============================================================
+    private void RefreshTasksTick()
+    {
+        if (PageTasks == null || PageTasks.Visibility != Visibility.Visible) return;
+        var version = TaskCenter.Version;
+        var tasks = TaskCenter.Snapshot();
+        var anyRunning = tasks.Any(t => t.IsRunning);
+        if (version == _tasksVersion && !anyRunning) return;
+        _tasksVersion = version;
+        RenderTasks(tasks);
+    }
+
+    private void TasksClear_Click(object sender, RoutedEventArgs e)
+    {
+        TaskCenter.ClearFinished();
+        _tasksVersion = -1;
+        RefreshTasksTick();
+    }
+
+    private void RenderTasks(IReadOnlyList<LauncherTaskSnapshot> tasks)
+    {
+        var running = tasks.Count(t => t.IsRunning);
+        var done = tasks.Count(t => t.State == LauncherTaskState.Completed);
+        var failed = tasks.Count(t => t.State == LauncherTaskState.Failed);
+        var canceled = tasks.Count(t => t.State == LauncherTaskState.Canceled);
+        TasksCountRunning.Text = running.ToString();
+        TasksCountDone.Text = done.ToString();
+        TasksCountFailed.Text = (failed + canceled).ToString();
+        TasksCountTotal.Text = tasks.Count.ToString();
+        TasksSummaryText.Text = running > 0
+            ? $"{running} tarefa(s) em andamento · atualizando ao vivo"
+            : tasks.Count > 0 ? "Nenhuma tarefa em andamento · histórico desta sessão" : "Nenhuma tarefa registrada ainda";
+        TasksSummaryText.Foreground = running > 0 ? ScanProgressBrush : Muted;
+        TasksClearButton.IsEnabled = canceled + done + failed > 0;
+
+        TasksList.Children.Clear();
+        if (tasks.Count == 0)
+        {
+            var empty = new Border { Style = (Style)FindResource("Card"), Padding = new Thickness(24, 22, 24, 22) };
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock { Text = "TUDO TRANQUILO POR AQUI", Style = (Style)FindResource("Caption") });
+            sp.Children.Add(new TextBlock
+            {
+                Text = "Quando você escanear o PC, aplicar perfis, preparar shaders, instalar runtimes ou iniciar o jogo, cada tarefa aparece aqui com barra de progresso, etapa atual, tempo decorrido e registros ao vivo.",
+                Foreground = (Brush)FindResource("MutedBrush"),
+                FontSize = 12.5,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 10, 0, 0)
+            });
+            empty.Child = sp;
+            TasksList.Children.Add(empty);
+            return;
+        }
+
+        foreach (var t in tasks) TasksList.Children.Add(BuildTaskCard(t));
+    }
+
+    private Border BuildTaskCard(LauncherTaskSnapshot t)
+    {
+        var stateRgb = t.State switch
+        {
+            LauncherTaskState.Running => Color.FromRgb(0x38, 0xDF, 0xFF),
+            LauncherTaskState.Completed => Color.FromRgb(0x3B, 0xE0, 0x8F),
+            LauncherTaskState.Failed => Color.FromRgb(0xFF, 0x4D, 0x7D),
+            _ => Color.FromRgb(0xFF, 0xC2, 0x4B)
+        };
+        var stateColor = new SolidColorBrush(stateRgb);
+        var stateSoft = new SolidColorBrush(Color.FromArgb(32, stateRgb.R, stateRgb.G, stateRgb.B));
+        var card = new Border
+        {
+            Style = (Style)FindResource("Card"),
+            Padding = new Thickness(16, 13, 16, 13),
+            Margin = new Thickness(0, 0, 0, 10),
+            CornerRadius = new CornerRadius(10),
+            Background = t.IsRunning ? new SolidColorBrush(Color.FromRgb(0x0D, 0x12, 0x2C)) : (Brush)FindResource("SurfaceBrush"),
+            BorderBrush = t.IsRunning ? new SolidColorBrush(Color.FromArgb(170, stateRgb.R, stateRgb.G, stateRgb.B))
+                : (Brush)FindResource("BorderBrush2"),
+            BorderThickness = new Thickness(1)
+        };
+
+        var root = new Grid();
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        // ---------- linha 1: título, categoria, horário/duração e selo de estado ----------
+        var header = new Grid();
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var dot = new Ellipse { Width = 8, Height = 8, Fill = stateColor, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 1, 9, 0) };
+        if (t.IsRunning)
+        {
+            // pulso visual do LED de tarefa ativa
+            var pulse = new System.Windows.Media.Animation.DoubleAnimation(1.0, 0.25, TimeSpan.FromMilliseconds(650))
+            {
+                AutoReverse = true,
+                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever
+            };
+            dot.BeginAnimation(OpacityProperty, pulse);
+        }
+        left.Children.Add(dot);
+        var title = new TextBlock
+        {
+            Text = t.Title,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = (Brush)FindResource("TextBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            ToolTip = t.Title
+        };
+        left.Children.Add(title);
+        left.Children.Add(new TextBlock
+        {
+            Text = "// " + t.Category,
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 9.5,
+            Foreground = t.IsRunning ? (Brush)FindResource("CyanBrush") : Muted,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(11, 1, 0, 0)
+        });
+
+        var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        right.Children.Add(new TextBlock
+        {
+            Text = $"{t.StartedAt:HH:mm:ss} · {t.ElapsedLabel}",
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 10.5,
+            Foreground = t.IsRunning ? ScanProgressBrush : Muted,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 11, 0)
+        });
+        var badgeText = t.State switch
+        {
+            LauncherTaskState.Running => "EM ANDAMENTO",
+            LauncherTaskState.Completed => "CONCLUÍDA",
+            LauncherTaskState.Failed => "FALHOU",
+            _ => "CANCELADA"
+        };
+        right.Children.Add(new Border
+        {
+            Background = stateSoft,
+            BorderBrush = stateColor,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(5),
+            Padding = new Thickness(8, 3, 8, 3),
+            Child = new TextBlock
+            {
+                Text = badgeText,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 9.5,
+                FontWeight = FontWeights.Bold,
+                Foreground = stateColor
+            }
+        });
+        Grid.SetColumn(right, 1);
+        header.Children.Add(left);
+        header.Children.Add(right);
+        Grid.SetRow(header, 0);
+        root.Children.Add(header);
+
+        // ---------- linha 2: etapa atual / resultado ----------
+        var detailText = string.IsNullOrWhiteSpace(t.Detail)
+            ? t.State switch
+            {
+                LauncherTaskState.Running => "Executando...",
+                LauncherTaskState.Completed => "Tarefa concluída.",
+                LauncherTaskState.Failed => "A tarefa não pôde ser concluída.",
+                _ => "Tarefa cancelada."
+            }
+            : t.Detail;
+        var detail = new TextBlock
+        {
+            Text = detailText,
+            FontSize = 12.5,
+            Foreground = t.State == LauncherTaskState.Failed ? Bad : (Brush)FindResource("TextBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(17, 7, 0, 0)
+        };
+        Grid.SetRow(detail, 1);
+        root.Children.Add(detail);
+
+        // ---------- linha 3: barra de progresso + percentual / AO VIVO ----------
+        var progressRow = new Grid { Margin = new Thickness(17, 10, 0, 0) };
+        progressRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        progressRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(64) });
+        var bar = new ProgressBar
+        {
+            Style = (Style)FindResource("Bar"),
+            Height = 8,
+            Maximum = 100,
+            Minimum = 0,
+            Value = t.IsIndeterminate ? 0 : t.State == LauncherTaskState.Running ? Math.Clamp(t.Progress, 0, 100) : t.State == LauncherTaskState.Completed ? 100 : Math.Clamp(t.Progress < 0 ? 0 : t.Progress, 0, 100),
+            IsIndeterminate = t.IsIndeterminate,
+            Foreground = t.State == LauncherTaskState.Running ? (Brush)FindResource("AccentGradient") : stateColor,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Grid.SetColumn(bar, 0);
+        progressRow.Children.Add(bar);
+        var progressLabel = new TextBlock
+        {
+            Text = t.ProgressLabel,
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 11,
+            FontWeight = FontWeights.Bold,
+            Foreground = stateColor,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (t.IsIndeterminate)
+        {
+            var blink = new System.Windows.Media.Animation.DoubleAnimation(1.0, 0.35, TimeSpan.FromMilliseconds(650))
+            {
+                AutoReverse = true,
+                RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever
+            };
+            progressLabel.BeginAnimation(OpacityProperty, blink);
+        }
+        Grid.SetColumn(progressLabel, 1);
+        progressRow.Children.Add(progressLabel);
+        Grid.SetRow(progressRow, 2);
+        root.Children.Add(progressRow);
+
+        // ---------- linha 4: última linha de saída ao vivo (processos externos) ----------
+        if (!string.IsNullOrWhiteSpace(t.LogLine))
+        {
+            var log = new TextBlock
+            {
+                Text = "› " + t.LogLine,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 10.5,
+                Foreground = t.State == LauncherTaskState.Failed ? new SolidColorBrush(Color.FromRgb(0xFF, 0x9C, 0xB8)) : new SolidColorBrush(Color.FromRgb(0x8F, 0xEB, 0xFF)),
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(17, 8, 0, 0),
+                ToolTip = t.LogLine
+            };
+            Grid.SetRow(log, 3);
+            root.Children.Add(log);
+        }
+
+        card.Child = root;
+        return card;
+    }
+
+    private void SaveConfig_Click(object sender, RoutedEventArgs e)
+    {
+        SaveConfigFromUi(silent: false);
+        ConfigStatus.Text = "Configurações salvas.";
+    }
+
+    private void SaveConfigFromUi(bool silent)
+    {
+        _cfg.GameDir = GameDirBox.Text.Trim();
+        _cfg.ExecPackDir = ExecPackBox.Text.Trim();
+        _cfg.VodkaRoot = VodkaRootBox.Text.Trim();
+        _cfg.DataDir = DataDirBox.Text.Trim();
+        _cfg.CacheDir = CacheDirBox.Text.Trim();
+        _cfg.ModsDir = ModsDirBox.Text.Trim();
+        _cfg.Resolution = string.IsNullOrWhiteSpace(ResolutionBox.Text) ? _cfg.Resolution : ResolutionBox.Text.Trim();
+
+        if (int.TryParse(FrameRateBox.Text.Trim(), out var fps) && fps > 0) _cfg.FrameRate = fps;
+        _cfg.Language = string.IsNullOrWhiteSpace(LanguageBox.Text) ? "pt-BR" : LanguageBox.Text.Trim();
+        _cfg.Console = SelectedTag(ConsoleCombo) is { Length: > 0 } c ? c : _cfg.Console;
+        _cfg.Rt = SelectedTag(RtCombo) is { Length: > 0 } rt ? rt : _cfg.Rt;
+        _cfg.Vsync = VsyncSwitch.IsChecked == true;
+        _cfg.Ultrawide = UltrawideSwitch.IsChecked == true;
+        _cfg.AllowTearing = TearingSwitch.IsChecked == true;
+        _cfg.AsyncCompute = AsyncSwitch.IsChecked == true;
+        UpdateOptionsFromUi(save: false);
+
+        _cfg.Save();
+        ApplyUpdateSchedule();
+        UpdateResolutionLabels();
+
+        if (!silent)
+        {
+            RefreshVersionLabels();
+            RefreshHero();
+        }
+    }
+
+    private void DetectVodka_Click(object sender, RoutedEventArgs e)
+    {
+        _cfg.AutoDetect(fillMissingOnly: false);
+        _cfg.Save();
+        LoadConfigIntoUi();
+        ConfigStatus.Text = "Caminhos detectados automaticamente.";
+    }
+
+    private void OpenGameFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var raw = string.IsNullOrWhiteSpace(_cfg.GameDir) ? GameDirBox.Text.Trim() : _cfg.GameDir;
+        var dir = GameAssemblyService.ResolveBuildDir(raw) ?? raw;
+        if (!Directory.Exists(dir))
+        {
+            ShowInfo($"Pasta não encontrada:\n{dir}");
+            return;
+        }
+        TryStart("explorer.exe", $"\"{dir}\"");
+    }
+
+    /// <summary>
+    /// Configurações → "Juntar pastas agora": resolve a build, localiza a pasta do executável
+    /// (early_xmas) e sobrepõe o executável/.pad à build, mostrando o resultado.
+    /// </summary>
+    private async void AssembleGame_Click(object sender, RoutedEventArgs e)
+    {
+        CloseHomeMenus();
+        SaveConfigFromUi(silent: true);
+        var task = TaskCenter.Begin("Juntar pastas do jogo", "JOGO");
+        task.Report(15, "Localizando a build e a pasta do executável (early_xmas)...");
+        if (AssembleStatus != null)
+        {
+            AssembleStatus.Text = "Juntando build + executável…";
+            AssembleStatus.Foreground = ScanProgressBrush;
+        }
+        if (AssembleButton != null) AssembleButton.IsEnabled = false;
+        try
+        {
+            var res = await Task.Run(() => GameAssemblyService.EnsureReady(_cfg));
+            if (res.Ok)
+            {
+                _cfg.Save();
+                GameDirBox.Text = _cfg.GameDir;
+                ExecPackBox.Text = _cfg.ExecPackDir;
+                if (AssembleStatus != null)
+                {
+                    AssembleStatus.Text = res.Message;
+                    AssembleStatus.Foreground = Good;
+                }
+                ConfigStatus.Text = "Pastas do jogo unidas.";
+                task.Complete(res.Message);
+            }
+            else
+            {
+                if (AssembleStatus != null)
+                {
+                    AssembleStatus.Text = res.Message;
+                    AssembleStatus.Foreground = Bad;
+                }
+                task.Fail(res.Message);
+                MessageBox.Show(this, res.Message, "BRLauncher", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (AssembleStatus != null)
+            {
+                AssembleStatus.Text = "Falha: " + ex.Message;
+                AssembleStatus.Foreground = Bad;
+            }
+            task.Fail("Falha ao juntar pastas: " + ex.Message);
+        }
+        finally
+        {
+            if (AssembleButton != null) AssembleButton.IsEnabled = true;
+            UpdateHomeButtonsState();
+        }
+    }
+
+    // ============================================================
+    //  Atualizações automáticas (BRLauncher + runtime VODKA)
+    // ============================================================
+    private void RefreshVersionLabels()
+    {
+        var launcher = $"BRLauncher {UpdateService.AppVersion}";
+        var motor = SystemInfo.VodkaVersion(_cfg.VodkaRoot) ?? "?";
+        SideVersion.Text = $"{launcher} · Motor {motor}";
+        if (UpdatesVersionText != null) UpdatesVersionText.Text = $"{launcher} · Runtime VODKA instalado: {motor}";
+    }
+
+    private void ApplyUpdateSchedule()
+    {
+        if (_updateTimer == null) return;
+        if (_loadedOnce && !_isSelfTest && _cfg.AutoCheckUpdates)
+        {
+            if (!_updateTimer.IsEnabled) _updateTimer.Start();
+        }
+        else _updateTimer.Stop();
+    }
+
+    private void UpdateOptionsFromUi(bool save)
+    {
+        if (!_uiReady || _loadingConfigUi) return;
+        _cfg.UpdateFeed = UpdateFeedBox.Text.Trim();
+        _cfg.AutoCheckUpdates = AutoCheckUpdatesSwitch.IsChecked == true;
+        _cfg.AutoInstallRuntimeUpdates = AutoRuntimeUpdatesSwitch.IsChecked == true;
+        _cfg.AutoInstallLauncherUpdates = AutoLauncherUpdatesSwitch.IsChecked == true;
+        if (!save) return;
+        _cfg.Save();
+        ApplyUpdateSchedule();
+        if (!_cfg.AutoInstallRuntimeUpdates) _runtimeAutoPending = false;
+    }
+
+    private void UpdateOption_Changed(object sender, RoutedEventArgs e) => UpdateOptionsFromUi(save: true);
+
+    private void UpdateFeedBox_LostFocus(object sender, RoutedEventArgs e) => UpdateOptionsFromUi(save: true);
+
+    private void UpdateUpdateButtonsState()
+    {
+        if (CheckUpdatesButton == null) return;
+        var busy = _updatesBusy || _updateCheckRunning;
+        CheckUpdatesButton.IsEnabled = !busy;
+        UpdateFeedBox.IsEnabled = !busy;
+        AutoCheckUpdatesSwitch.IsEnabled = !busy;
+        AutoRuntimeUpdatesSwitch.IsEnabled = !busy;
+        AutoLauncherUpdatesSwitch.IsEnabled = !busy;
+        InstallLauncherButton.Content = _stagedLauncher != null ? "Instalar e reiniciar" : "Baixar e instalar BRLauncher";
+        InstallLauncherButton.IsEnabled = !busy && _launcherUpdate != null;
+        UpdateRuntimeButton.IsEnabled = !busy && _runtimeUpdate != null;
+        UpdateHomeButtonsState();
+    }
+
+    /// <summary>Estado dos botões do Início: Jogar, Atualizar, Carregar shaders e a linha de status.</summary>
+    private void UpdateHomeButtonsState()
+    {
+        if (PlayButton == null || HomeUpdateButton == null || HomeShaderButton == null || HomeStatus == null) return;
+
+        var running = GameRunner.IsRunning;
+        var prepRunning = _prepRun != null && _prepRun.IsRunning;
+        var updateBusy = _updatesBusy || _updateCheckRunning || _runtimeUpdating || _closingForUpdate;
+
+        PlayButton.IsEnabled = !running;
+        StopButton.IsEnabled = running;
+        HomeUpdateButton.IsEnabled = !updateBusy;
+        HomeShaderButton.IsEnabled = !running && !prepRunning && !_runtimeUpdating && !_closingForUpdate;
+
+        if (HomeUpdateLabel != null)
+            HomeUpdateLabel.Text = _launcherUpdate != null ? $"INSTALAR {_launcherUpdate.Version}"
+                : _runtimeUpdate != null && !_cfg.AutoInstallRuntimeUpdates ? "ATUALIZAR RUNTIME"
+                : "ATUALIZAR";
+
+        if (_runtimeUpdating || _closingForUpdate)
+        {
+            HomeStatus.Text = "Aplicando atualização… aguarde (backup em Backups\\).";
+            HomeStatus.Foreground = ScanProgressBrush;
+        }
+        else if (updateBusy)
+        {
+            HomeStatus.Text = "Verificando / baixando atualização…";
+            HomeStatus.Foreground = ScanProgressBrush;
+        }
+        else if (prepRunning)
+        {
+            HomeStatus.Text = "Preparando shaders em segundo plano…";
+            HomeStatus.Foreground = ScanProgressBrush;
+        }
+        else if (_launcherUpdate != null || _runtimeUpdate != null)
+        {
+            var parts = new List<string>();
+            if (_launcherUpdate != null) parts.Add($"BRLauncher {_launcherUpdate.Version}");
+            if (_runtimeUpdate != null) parts.Add($"runtime VODKA {_runtimeUpdate.Version}");
+            var tail = running && _runtimeUpdate != null ? " — instala ao fechar o jogo" : "";
+            HomeStatus.Text = "▲ Atualização: " + string.Join(" · ", parts) + tail;
+            HomeStatus.Foreground = Warn;
+        }
+        else if (running)
+        {
+            HomeStatus.Text = "Jogo em execução pelo BRLauncher.";
+            HomeStatus.Foreground = Good;
+        }
+        else
+        {
+            HomeStatus.Text = $"BRLauncher {UpdateService.AppVersion} · runtime VODKA {SystemInfo.VodkaVersion(_cfg.VodkaRoot) ?? "?"} · pronto para jogar";
+            HomeStatus.Foreground = Muted;
+        }
+    }
+
+    private static string Shorten(string? text, int max) =>
+        string.IsNullOrEmpty(text) ? "" : (text.Length <= max ? text : text[..(max - 1)] + "…");
+
+    private void SetSideUpdate(string text)
+    {
+        if (SideUpdateText == null) return;
+        SideUpdateText.Text = text;
+        SideUpdateText.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ShowUpdateBadge()
+    {
+        if (_launcherUpdate == null && _runtimeUpdate == null)
+        {
+            if (!_updatesBusy && !_updateCheckRunning) SetSideUpdate("");
+            return;
+        }
+        var parts = new List<string>();
+        if (_launcherUpdate != null) parts.Add($"BRLauncher {_launcherUpdate.Version}");
+        if (_runtimeUpdate != null) parts.Add($"runtime VODKA {_runtimeUpdate.Version}");
+        SetSideUpdate("▲ ATUALIZAÇÃO: " + string.Join(" · ", parts) + " — clique para abrir");
+    }
+
+    private void SideUpdate_Click(object sender, MouseButtonEventArgs e) => NavigateTo(7);
+
+    private void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateOptionsFromUi(save: true);
+        _ = ManualCheckUpdatesAsync();
+    }
+
+    private async Task ManualCheckUpdatesAsync()
+    {
+        if (_updatesBusy || _updateCheckRunning) return;
+        if (!await RunUpdateCheckAsync(manual: true)) return;
+        await HandleRuntimeAutoInstallAsync(announcePending: true);
+    }
+
+    private async Task AutoCheckUpdatesAsync(bool allowApplyLauncher, int delayMs = 0)
+    {
+        if (_isSelfTest) return;
+        if (delayMs > 0) await Task.Delay(delayMs);
+        if (_updatesBusy || _updateCheckRunning || !_cfg.AutoCheckUpdates) return;
+        if (!await RunUpdateCheckAsync(manual: false)) return;
+
+        if (_launcherUpdate != null && _cfg.AutoInstallLauncherUpdates)
+        {
+            if (allowApplyLauncher)
+            {
+                await InstallLauncherUpdateAsync();
+                return;
+            }
+            if (_stagedLauncher == null) await PrepareLauncherUpdateAsync();
+        }
+        await HandleRuntimeAutoInstallAsync(announcePending: true);
+    }
+
+    /// <summary>Com "Instalar runtime VODKA sozinho" ligado, baixa/aplica a release nova (jogo fechado) ou fica pendente.</summary>
+    private async Task HandleRuntimeAutoInstallAsync(bool announcePending)
+    {
+        if (_runtimeUpdate == null || !_cfg.AutoInstallRuntimeUpdates) return;
+        if (GameRunner.IsRunning)
+        {
+            _runtimeAutoPending = true;
+            if (announcePending)
+                UpdateStatus.Text += $"\nRuntime VODKA: feche o jogo para instalar {_runtimeUpdate.Version} automaticamente.";
+            return;
+        }
+        await InstallRuntimeUpdateAsync(auto: true);
+    }
+
+    /// <summary>Chamado a cada segundo pelo timer: aplica a atualização pendente assim que o jogo fecha.</summary>
+    private void TryStartPendingRuntimeUpdate()
+    {
+        if (!_runtimeAutoPending || _runtimeUpdate == null || _updatesBusy || _updateCheckRunning || _runtimeUpdating || _isSelfTest) return;
+        if (!_cfg.AutoInstallRuntimeUpdates || GameRunner.IsRunning) return;
+        _ = InstallRuntimeUpdateAsync(auto: true);
+    }
+
+    private async Task<bool> RunUpdateCheckAsync(bool manual)
+    {
+        if (_updateCheckRunning || _updatesBusy) return false;
+        _updateCheckRunning = true;
+        if (manual) UpdateStatus.Text = "Verificando atualizações do BRLauncher e do runtime VODKA…";
+        UpdateUpdateButtonsState();
+        try
+        {
+            var lTask = UpdateService.CheckLauncherAsync(_cfg);
+            var rTask = UpdateService.CheckRuntimeAsync(_cfg);
+            await Task.WhenAll(lTask, rTask);
+
+            var (linfo, lerr, lnotconfigured) = lTask.Result;
+            var (rinfo, rerr) = rTask.Result;
+            if (linfo?.Version != _launcherUpdate?.Version)
+            {
+                _launcherUpdate = linfo;
+                _stagedLauncher = null;
+            }
+            else _launcherUpdate = linfo;
+            _runtimeUpdate = rinfo;
+            if (rinfo == null || !_cfg.AutoInstallRuntimeUpdates) _runtimeAutoPending = false;
+
+            var lines = new List<string>();
+            if (linfo != null)
+                lines.Add($"BRLauncher: nova versão {linfo.Version} disponível (atual {linfo.CurrentVersion}).");
+            else if (lnotconfigured)
+                lines.Add($"BRLauncher {UpdateService.AppVersion}: sem fonte de atualização configurada (coloque Atualizacoes\\manifest.json ao lado do exe ou informe a URL acima).");
+            else if (!string.IsNullOrWhiteSpace(lerr))
+                lines.Add("BRLauncher: " + lerr);
+            else
+                lines.Add($"BRLauncher {UpdateService.AppVersion}: você está na versão mais recente.");
+
+            var motor = SystemInfo.VodkaVersion(_cfg.VodkaRoot) ?? "?";
+            if (rinfo != null)
+                lines.Add($"Runtime VODKA: nova versão {rinfo.Version} disponível (instalada {rinfo.CurrentVersion}).");
+            else if (!string.IsNullOrWhiteSpace(rerr))
+                lines.Add("Runtime VODKA: " + rerr);
+            else
+                lines.Add($"Runtime VODKA: {motor} é a versão mais recente.");
+            lines.Add($"Última verificação: {DateTime.Now:HH:mm:ss}");
+            UpdateStatus.Text = string.Join("\n", lines);
+
+            var notes = new List<string>();
+            if (linfo != null && !string.IsNullOrWhiteSpace(linfo.Notes)) notes.Add($"BRLauncher {linfo.Version}:\n{linfo.Notes.Trim()}");
+            if (rinfo != null && !string.IsNullOrWhiteSpace(rinfo.Notes)) notes.Add($"Runtime VODKA {rinfo.Version}:\n{Shorten(rinfo.Notes.Trim(), 700)}");
+            UpdateNotes.Text = string.Join("\n\n", notes);
+            UpdateNotes.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            if (manual) UpdateStatus.Text = "Falha ao verificar atualizações: " + ex.Message;
+            UpdateService.Log("falha na verificação: " + ex.Message);
+            return false;
+        }
+        finally
+        {
+            _updateCheckRunning = false;
+            UpdateUpdateButtonsState();
+            ShowUpdateBadge();
+        }
+    }
+
+    private async Task PrepareLauncherUpdateAsync()
+    {
+        if (_launcherUpdate == null || _updatesBusy || _stagedLauncher != null) return;
+        var info = _launcherUpdate;
+        _updatesBusy = true;
+        UpdateStatus.Text = $"Baixando BRLauncher {info.Version}…";
+        UpdateProgress.Value = 0;
+        UpdateProgress.Visibility = Visibility.Visible;
+        UpdateUpdateButtonsState();
+        SetSideUpdate($"Baixando BRLauncher {info.Version}…");
+        var task = TaskCenter.Begin("Baixar BRLauncher " + info.Version, "UPDATE");
+        try
+        {
+            var progress = new Progress<UpdateProgress>(p =>
+            {
+                UpdateProgress.Value = p.Percent;
+                UpdateStatus.Text = p.Message;
+                SetSideUpdate(Shorten(p.Message, 64));
+                task.Report(p.Percent, p.Message);
+            });
+            _stagedLauncher = await UpdateService.PrepareLauncherUpdateAsync(info, progress);
+            task.Complete($"BRLauncher {info.Version} baixado e conferido (SHA-256).");
+            UpdateStatus.Text = $"BRLauncher {info.Version} baixado e conferido (SHA-256). Use \"Instalar e reiniciar\" para aplicar (backup em Backups\\) ou ele será aplicado na próxima abertura.";
+        }
+        catch (Exception ex)
+        {
+            task.Fail("Falha ao baixar BRLauncher: " + ex.Message);
+            UpdateStatus.Text = "Falha ao baixar o BRLauncher: " + ex.Message;
+            UpdateService.Log("erro download launcher: " + ex.Message);
+        }
+        finally
+        {
+            _updatesBusy = false;
+            UpdateProgress.Visibility = Visibility.Collapsed;
+            UpdateUpdateButtonsState();
+            ShowUpdateBadge();
+        }
+    }
+
+    private async Task InstallLauncherUpdateAsync()
+    {
+        if (_launcherUpdate == null || _updatesBusy || _closingForUpdate) return;
+        if (_stagedLauncher == null) await PrepareLauncherUpdateAsync();
+        if (_stagedLauncher == null || _launcherUpdate == null) return;
+        var info = _launcherUpdate;
+        try
+        {
+            _cfg.Save();
+            _closingForUpdate = true;
+            UpdateStatus.Text = $"Aplicando BRLauncher {info.Version}: fechando para trocar o executável (backup em Backups\\)…";
+            UpdateService.StartLauncherUpdate(_stagedLauncher, info.Version);
+            var task = TaskCenter.Begin("Instalar BRLauncher " + info.Version, "UPDATE");
+            task.Complete("Aplicador iniciado: o BRLauncher fecha, troca o exe com backup e reabre sozinho.");
+            await Task.Delay(300);
+            Close();
+        }
+        catch (Exception ex)
+        {
+            _closingForUpdate = false;
+            UpdateStatus.Text = "Falha ao iniciar o aplicador da atualização: " + ex.Message;
+            UpdateService.Log("erro aplicador launcher: " + ex.Message);
+            ShowInfo("Não foi possível iniciar a atualização do BRLauncher:\n" + ex.Message);
+        }
+    }
+
+    private async Task InstallRuntimeUpdateAsync(bool auto)
+    {
+        if (_runtimeUpdate == null || _updatesBusy || _runtimeUpdating) return;
+        if (GameRunner.IsRunning)
+        {
+            if (auto) _runtimeAutoPending = true;
+            UpdateStatus.Text = "Feche o jogo antes de atualizar o runtime VODKA.";
+            return;
+        }
+        var info = _runtimeUpdate;
+        _updatesBusy = true;
+        _runtimeUpdating = true;
+        _runtimeAutoPending = false;
+        UpdateProgress.Value = 0;
+        UpdateProgress.Visibility = Visibility.Visible;
+        UpdateStatus.Text = $"Baixando e aplicando runtime VODKA {info.Version}…";
+        SetSideUpdate($"Baixando runtime VODKA {info.Version}…");
+        UpdateUpdateButtonsState();
+        var task = TaskCenter.Begin(auto ? "Atualizar runtime VODKA (automático)" : "Atualizar runtime VODKA", "UPDATE");
+        try
+        {
+            var progress = new Progress<UpdateProgress>(p =>
+            {
+                UpdateProgress.Value = p.Percent;
+                UpdateStatus.Text = p.Message;
+                SetSideUpdate(Shorten(p.Message, 64));
+                task.Report(p.Percent, p.Message);
+            });
+            await UpdateService.UpdateRuntimeAsync(_cfg, info, progress);
+            _runtimeUpdate = null;
+            _runtimeAutoPending = false;
+            _runtimesVerified = false;
+            RefreshVersionLabels();
+            RefreshHero();
+            task.Complete($"Runtime VODKA {info.Version} instalado. Backup em Backups\\VODKA-…; mods preservados e BRLauncherGame.exe sincronizado.");
+            UpdateStatus.Text = $"Runtime VODKA atualizado para {info.Version}. Backup em Backups\\VODKA-…; mods e BRLauncherGame.exe preservados.";
+            UpdateService.Log($"runtime {info.Version} instalado via UI (auto={auto}).");
+        }
+        catch (Exception ex)
+        {
+            task.Fail("Falha ao atualizar o runtime VODKA: " + ex.Message);
+            UpdateStatus.Text = "Falha ao atualizar o runtime VODKA: " + ex.Message;
+            UpdateService.Log("erro runtime: " + ex.Message);
+        }
+        finally
+        {
+            _updatesBusy = false;
+            _runtimeUpdating = false;
+            UpdateProgress.Visibility = Visibility.Collapsed;
+            UpdateUpdateButtonsState();
+            ShowUpdateBadge();
+        }
+    }
+
+    private void InstallLauncherUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateOptionsFromUi(save: false);
+        _ = InstallLauncherUpdateAsync();
+    }
+
+    private void UpdateRuntime_Click(object sender, RoutedEventArgs e)
+    {
+        UpdateOptionsFromUi(save: false);
+        _ = InstallRuntimeUpdateAsync(auto: false);
+    }
+
+    private void OpenUpdatesFolder_Click(object sender, RoutedEventArgs e)
+    {
+        try { Directory.CreateDirectory(UpdateService.UpdatesDir); } catch { }
+        if (Directory.Exists(UpdateService.UpdatesDir))
+            TryStart("explorer.exe", $"\"{UpdateService.UpdatesDir}\"");
+        else
+            ShowInfo("Não foi possível abrir a pasta de atualizações:\n" + UpdateService.UpdatesDir);
+    }
+
+    // ============================================================
+    //  Monitor em tempo real
+    // ============================================================
+    private void RefreshStats()
+    {
+        if (!_loadedOnce) return;
+
+        HudClock.Text = $"{DateTime.Now:HH:mm:ss} · ONLINE";
+
+        // ---------- GPU ----------
+        var gpu = SystemInfo.QueryGpu();
+        if (gpu != null)
+        {
+            SideGpuName.Text = gpu.Name;
+            SideDriver.Text = $"Driver {gpu.Driver}";
+            ChkGpuDot.Fill = Good;
+            ChkGpuText.Text = $"{gpu.TotalGb:0.#} GB";
+
+            VramValue.Text = $"{gpu.UsedGb:0.0} / {gpu.TotalGb:0.0} GB";
+            VramBar.Value = Math.Min(100, gpu.UsedPercent);
+            VramBar.Foreground = gpu.UsedPercent > 92 ? Bad : gpu.UsedPercent > 80 ? Warn : Good;
+            VramSub.Text = $"{gpu.UsedPercent:0}% · livre {gpu.FreeGb:0.0} GB · GPU {gpu.Util:0}% · {gpu.Temp:0}°C · {gpu.Power:0} W";
+
+            PerfVramValue.Text = $"{gpu.UsedGb:0.00} / {gpu.TotalGb:0.00} GB";
+            PerfVramBar.Value = Math.Min(100, gpu.UsedPercent);
+            PerfVramBar.Foreground = VramBar.Foreground;
+            PerfVramSub.Text = $"{gpu.UsedPercent:0}% em uso · {gpu.FreeGb:0.00} GB livres · {gpu.Name}";
+        }
+        else
+        {
+            SideGpuName.Text = "nvidia-smi indisponível";
+            SideDriver.Text = "";
+            VramValue.Text = "—";
+            VramSub.Text = "Driver NVIDIA não respondeu.";
+            PerfVramValue.Text = "—";
+            PerfVramSub.Text = "nvidia-smi não encontrado.";
+        }
+
+        // ---------- Memória ----------
+        var mem = SystemInfo.GetMemory();
+        CommitValue.Text = $"{mem.CommitUsedGb:0.0} / {mem.CommitLimitGb:0.0} GB";
+        var commitPct = mem.CommitLimitGb <= 0 ? 0 : mem.CommitUsedGb / mem.CommitLimitGb * 100.0;
+        CommitBar.Value = Math.Min(100, commitPct);
+        CommitBar.Foreground = commitPct > 92 ? Bad : commitPct > 80 ? Warn : Good;
+        CommitSub.Text = $"livre {mem.CommitFreeGb:0.0} GB · física {mem.PhysFreeGb:0.0} GB de {mem.PhysTotalGb:0.0} GB";
+
+        PerfCommitValue.Text = $"{mem.CommitUsedGb:0.00} / {mem.CommitLimitGb:0.00} GB";
+        PerfCommitBar.Value = Math.Min(100, commitPct);
+        PerfCommitBar.Foreground = CommitBar.Foreground;
+        PerfCommitSub.Text = $"Commit livre {mem.CommitFreeGb:0.0} GB · RAM física {mem.PhysFreeGb:0.0} GB livres de {mem.PhysTotalGb:0.0} GB";
+
+        var pagefile = SystemInfo.GetPagefile();
+        var pagefileOk = pagefile.MaxMb >= 16384 || pagefile.MaxMb == 0;
+        ChkPagefileDot.Fill = pagefileOk ? Good : Warn;
+        ChkPagefileText.Text = pagefile.MaxMb > 0
+            ? $"{pagefile.InitialMb} / {pagefile.MaxMb} MB"
+            : "gerenciado pelo Windows";
+        PerfPagefile.Text = $"Pagefile: {pagefile.Name} · inicial {pagefile.InitialMb} MB · máximo {pagefile.MaxMb} MB";
+
+        // ---------- HAGS ----------
+        var hags = SystemInfo.HagsEnabled();
+        ChkHagsDot.Fill = hags == true ? Good : hags == false ? Warn : Muted;
+        ChkHagsText.Text = hags == true ? "ativo" : hags == false ? "desativado" : "—";
+
+        // ---------- VODKA / NR ----------
+        var hasNr = SystemInfo.NeuralModelInstalled(_cfg.VodkaRoot);
+        ChkNrDot.Fill = hasNr ? Good : Bad;
+        ChkNrText.Text = hasNr ? "instalado" : "ausente";
+
+        var hasVodka = !string.IsNullOrWhiteSpace(_cfg.VodkaRoot) &&
+                       File.Exists(Path.Combine(_cfg.VodkaRoot, "vodka.exe"));
+        ChkVodkaDot.Fill = hasVodka ? Good : Bad;
+        ChkVodkaText.Text = hasVodka ? (SystemInfo.VodkaVersion(_cfg.VodkaRoot) ?? "ok") : "não encontrado";
+
+        // ---------- Jogo ----------
+        var running = GameRunner.IsRunning;
+        SetGameStatus(running);
+
+        var gameExe = _cfg.GameExe;
+        ChkGameDot.Fill = gameExe != null ? Good : Bad;
+        ChkGameText.Text = gameExe != null ? "ok" : "não encontrado";
+
+        // resumo das verificações (6 itens)
+        var okCount = (gpu != null ? 1 : 0) + (hasNr ? 1 : 0) + (hasVodka ? 1 : 0) +
+                      (gameExe != null ? 1 : 0) + (pagefileOk ? 1 : 0) + (hags == true ? 1 : 0);
+        ChecksSummary.Text = $"{okCount} de 6 OK";
+        ChecksBar.Value = okCount;
+        ChecksBar.Foreground = okCount == 6 ? Good : okCount >= 4 ? Warn : Bad;
+
+        // ---------- FPS / log ----------
+        var live = LogReader.Parse(LogReader.Tail(200));
+        if (live.DlssRender != null) _dlssText = $"{live.DlssRender} → {live.DlssOutput}";
+
+        if (!running)
+        {
+            FpsValue.Text = "—";
+            FpsSub.Text = "";
+        }
+        else if (live.Fps > 0)
+        {
+            FpsValue.Text = live.Fps.ToString("0");
+            FpsSub.Text = string.IsNullOrEmpty(_dlssText)
+                ? $"{live.Ms:0.0} ms"
+                : $"{live.Ms:0.0} ms · {_dlssText}";
+        }
+        else
+        {
+            FpsValue.Text = "…";
+            FpsSub.Text = "aguardando o jogo";
+        }
+
+        PerfAlert.Text = string.IsNullOrWhiteSpace(live.Alert)
+            ? ""
+            : $"Aviso do advisor: {live.Alert}";
+    }
+
+    private void SetGameStatus(bool running)
+    {
+        GameDot.Fill = running ? Good : Muted;
+        GameChipText.Text = running ? "Jogo em execução" : "Jogo parado";
+        GameValue.Text = running ? "Em execução" : "Parado";
+        GameSub.Text = running
+            ? "Motor gráfico ativo — o jogo está renderizando pela camada BRLauncher."
+            : "Pronto para iniciar pelo BRLauncher.";
+        PlayLabel.Text = running ? "RODANDO" : "JOGAR";
+        UpdateHomeButtonsState();
+    }
+
+
+    // ============================================================
+    //  PC Setup (checagens + correções) e shaders offline
+    // ============================================================
+    private async Task RefreshSetupAsync()
+    {
+        if (_setupBusy) return;
+        _setupBusy = true;
+        var task = TaskCenter.Begin("Verificar PC Setup", "SISTEMA");
+        task.Report(4, "Iniciando checagem do PC...");
+        SetupStatus.Text = "Verificando (perfil NVIDIA, pagefile, GPU, mods...)…";
+        SetupStatus.Foreground = Muted;
+        try
+        {
+            var checks = await Task.Run(() => PcSetupService.Run(_cfg, (pct, msg) => task.Report(pct, msg)));
+            task.Report(96, "Consolidando resultado das verificações...");
+            RenderSetup(checks);
+
+            int ok = checks.Count(c => c.Status == CheckStatus.Ok);
+            int warn = checks.Count(c => c.Status == CheckStatus.Warn);
+            int bad = checks.Count(c => c.Status == CheckStatus.Bad);
+            SetupStatus.Text = $"{ok} OK · {warn} aviso(s) · {bad} problema(s)";
+            SetupStatus.Foreground = bad > 0 ? Bad : warn > 0 ? Warn : Good;
+            task.Complete($"{checks.Count} verificações concluídas · {ok} OK · {warn} aviso(s) · {bad} problema(s)");
+        }
+        catch (Exception ex)
+        {
+            SetupStatus.Text = "Falha na checagem: " + ex.Message;
+            SetupStatus.Foreground = Bad;
+            task.Fail("Falha na checagem: " + ex.Message);
+        }
+        finally { _setupBusy = false; }
+    }
+
+    private void SetupRefresh_Click(object sender, RoutedEventArgs e) => _ = RefreshSetupAsync();
+
+    private void RenderSetup(List<SetupCheck> checks)
+    {
+        SetupList.Children.Clear();
+        foreach (var c in checks)
+        {
+            var grid = new Grid { Margin = new Thickness(0, 0, 0, 9) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var dot = new Ellipse { Width = 8, Height = 8, Fill = StatusBrush(c.Status), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 0, 0) };
+            grid.Children.Add(dot);
+
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock { Text = c.Title, FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush") });
+            sp.Children.Add(new TextBlock { Text = c.Detail, TextWrapping = TextWrapping.Wrap, FontSize = 11, Foreground = (Brush)FindResource("MutedBrush"), Margin = new Thickness(0, 2, 0, 0) });
+            Grid.SetColumn(sp, 1);
+            grid.Children.Add(sp);
+
+            if (!string.IsNullOrEmpty(c.FixLabel))
+            {
+                var btn = new Button
+                {
+                    Style = (Style)FindResource("GhostButton"),
+                    Content = c.FixLabel,
+                    Tag = c.Id,
+                    Height = 30,
+                    Padding = new Thickness(12, 0, 12, 0),
+                    FontSize = 11,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(8, 0, 0, 0),
+                    ToolTip = c.NeedsAdmin ? "Precisa de administrador (UAC)" : null
+                };
+                btn.Click += Fix_Click;
+                Grid.SetColumn(btn, 2);
+                grid.Children.Add(btn);
+            }
+            SetupList.Children.Add(grid);
+        }
+    }
+
+    private async void Fix_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.Tag is not string id) return;
+        if (id is "pagefile" or "hags" or "nvprofile")
+        {
+            var answer = MessageBox.Show(this, "Esta correção pede permissão de administrador (UAC). Continuar?", "BRLauncher",
+                MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer != MessageBoxResult.Yes) return;
+        }
+
+        b.IsEnabled = false;
+        var fixName = id switch
+        {
+            "pagefile" => "pagefile",
+            "hags" => "HAGS",
+            "nvprofile" => "perfil de shader da NVIDIA",
+            "gpupref" => "GPU de alto desempenho",
+            "preset" => "ajustes recomendados para a VRAM",
+            _ => id
+        };
+        var task = TaskCenter.Begin($"Aplicar correção · {fixName}", "SISTEMA");
+        task.Report(-1, $"Aplicando {fixName}... aguarde a conclusão.");
+        SetupStatus.Text = "Aplicando correção…";
+        var res = await Task.Run(() => PcSetupService.ApplyFix(id, _cfg));
+        if (res.Ok) task.Complete("Correção aplicada: " + res.Message);
+        else task.Fail("Não foi possível aplicar: " + res.Message);
+        MessageBox.Show(this, res.Message, "BRLauncher", MessageBoxButton.OK,
+            res.Ok ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        LoadConfigIntoUi();
+        RefreshHero();
+        await RefreshSetupAsync();
+    }
+
+    private void PrepShaders_Click(object sender, RoutedEventArgs e)
+    {
+        var mode = SelectedTag(PrepareModeCombo);
+        if (string.IsNullOrEmpty(mode)) mode = "full";
+        _ = RunShaderPrepFlowAsync(mode, launchAfter: false);
+    }
+
+    /// <summary>
+    /// Fluxo único de preparação offline de shaders: usado pelo cartão do PC Setup, pelo menu
+    /// CARREGAR SHADERS e por "Carregar shaders e jogar" (launchAfter = true abre o jogo ao terminar).
+    /// </summary>
+    private async Task RunShaderPrepFlowAsync(string mode, bool launchAfter)
+    {
+        if (_prepRun != null && _prepRun.IsRunning)
+        {
+            ShowInfo("A preparação de shaders já está em andamento. Aguarde terminar (o progresso está em PC Setup).");
+            return;
+        }
+        if (GameRunner.IsRunning)
+        {
+            ShowInfo("Feche o jogo antes de preparar shaders.");
+            return;
+        }
+        if (mode is not ("fast" or "balanced")) mode = "full";
+
+        CloseHomeMenus();
+        SelectTag(PrepareModeCombo, mode);
+        _cfg.PrepareMode = mode;
+
+        // Junta a build com a pasta do executável (early_xmas) antes de preparar os shaders.
+        var assembly = await Task.Run(() => GameAssemblyService.EnsureReady(_cfg));
+        if (!assembly.Ok)
+        {
+            PrepStatus.Text = assembly.Message;
+            PrepStatus.Foreground = Bad;
+            ShowInfo(assembly.Message);
+            return;
+        }
+        _cfg.Save();
+        if (GameDirBox != null) GameDirBox.Text = _cfg.GameDir;
+        if (ExecPackBox != null) ExecPackBox.Text = _cfg.ExecPackDir;
+        if (AssembleStatus != null) { AssembleStatus.Text = assembly.Message; AssembleStatus.Foreground = Good; }
+
+        PrepLogBox.Text = $"> junção: {assembly.Message}{Environment.NewLine}";
+        PrepShadersButton.IsEnabled = false;
+        CancelPrepButton.IsEnabled = true;
+        PrepStatus.Text = "Preparando shaders… (pode levar de minutos a horas no modo completo)";
+        PrepStatus.Foreground = ScanProgressBrush;
+        HomeStatus.Text = $"Preparando shaders ({mode})…";
+        HomeStatus.Foreground = ScanProgressBrush;
+
+        var modeLabel = mode switch { "fast" => "rápido", "balanced" => "balanceado", _ => "completo" };
+        var task = TaskCenter.Begin($"Preparar shaders · modo {modeLabel}", "SHADERS");
+        task.Report(-1, "Iniciando BRLauncherGame.exe prepare-shaders e preparando o cache offline...");
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            _prepRun = PcSetupService.StartShaderPrep(_cfg, mode,
+                line => Dispatcher.BeginInvoke(() =>
+                {
+                    sb.AppendLine(line);
+                    if (sb.Length > 120_000) sb.Remove(0, sb.Length - 90_000);
+                    PrepLogBox.Text = sb.ToString();
+                    PrepLogBox.ScrollToEnd();
+                    task.Log(line);
+                }),
+                (ok, msg, compat) => Dispatcher.BeginInvoke(() =>
+                {
+                    PrepStatus.Text = msg + (compat ? " (modo compatibilidade)" : "");
+                    PrepStatus.Foreground = ok ? Good : Bad;
+                    PrepShadersButton.IsEnabled = true;
+                    CancelPrepButton.IsEnabled = false;
+                    UpdateHomeButtonsState();
+                    if (ok) task.Complete(msg + (compat ? " · modo compatibilidade" : "") + " · pipelines prontos para o jogo.");
+                    else if (msg.Contains("cancelada", StringComparison.OrdinalIgnoreCase)) task.Cancel(msg);
+                    else task.Fail(msg + (compat ? " (modo compatibilidade)" : ""));
+
+                    if (ok && launchAfter) _ = StartGameNowAsync();
+                }));
+        }
+        catch (Exception ex)
+        {
+            task.Fail("Falha ao iniciar a preparação: " + ex.Message);
+            PrepStatus.Text = "Falha: " + ex.Message;
+            PrepStatus.Foreground = Bad;
+            PrepShadersButton.IsEnabled = true;
+            CancelPrepButton.IsEnabled = false;
+            UpdateHomeButtonsState();
+        }
+    }
+
+    private void CancelPrep_Click(object sender, RoutedEventArgs e)
+    {
+        if (_prepRun == null) return;
+        var answer = MessageBox.Show(this, "Cancelar a preparação de shaders agora?", "BRLauncher",
+            MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.Yes) _prepRun.Cancel();
+    }
+
+    // ============================================================
+    //  Runtimes
+    // ============================================================
+    private async Task RefreshRuntimesAsync()
+    {
+        if (_runtimesBusy) return;
+        _runtimesBusy = true;
+        var task = TaskCenter.Begin("Verificar runtimes do VODKA", "RUNTIMES");
+        task.Report(2, "Preparando verificação dos componentes...");
+        RuntimesVerifyButton.IsEnabled = false;
+        RuntimesStatus.Text = "Verificando SHA-256 dos arquivos (alguns segundos)…";
+        try
+        {
+            int done = 0;
+            var total = RuntimesService.Components.Count;
+            var progress = new Progress<string>(id =>
+            {
+                done++;
+                var comp = RuntimesService.Components.FirstOrDefault(c => c.Id == id);
+                var pct = 5 + 90.0 * Math.Clamp(done / (double)total, 0, 1);
+                task.Report(pct, $"Conferindo SHA-256: {comp?.Label ?? id} ({Math.Min(done, total)}/{total})");
+            });
+            var st = await RuntimesService.VerifyAllAsync(_cfg.VodkaRoot, progress);
+            RenderRuntimes(st);
+            _runtimesVerified = true;
+            int ok = st.Count(x => x.State == RuntimeState.Ok);
+            var nr = SystemInfo.NeuralModelInstalled(_cfg.VodkaRoot) ? "instalado" : "ausente";
+            task.Complete($"{ok} de {st.Count} componentes OK · assinaturas SHA-256 conferidas · modelo NR: {nr}");
+        }
+        catch (Exception ex)
+        {
+            RuntimesStatus.Text = "Falha na verificação: " + ex.Message;
+            task.Fail("Falha na verificação: " + ex.Message);
+        }
+        finally
+        {
+            _runtimesBusy = false;
+            RuntimesVerifyButton.IsEnabled = true;
+        }
+    }
+
+    private void RenderRuntimes(List<RuntimeStatus> states)
+    {
+        RuntimesList.Children.Clear();
+        _runtimeChecks.Clear();
+
+        foreach (var st in states)
+        {
+            var c = st.Component;
+            var grid = new Grid { Margin = new Thickness(0) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var cb = new CheckBox
+            {
+                Tag = c.Id,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsChecked = st.State != RuntimeState.Ok,
+                IsEnabled = !_runtimesBusy,
+                Margin = new Thickness(0, 0, 0, 0)
+            };
+            _runtimeChecks[c.Id] = cb;
+            grid.Children.Add(cb);
+
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock { Text = c.Label + (c.Required ? "" : "  (opcional)"), FontSize = 12.5, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush") });
+            sp.Children.Add(new TextBlock { Text = st.Detail + "  ·  " + (string.IsNullOrEmpty(c.Folder) ? "raiz" : c.Folder + "\\"), TextWrapping = TextWrapping.Wrap, FontSize = 10.5, Foreground = (Brush)FindResource("MutedBrush"), Margin = new Thickness(0, 1, 0, 0) });
+            Grid.SetColumn(sp, 1);
+            grid.Children.Add(sp);
+
+            var badge = new TextBlock
+            {
+                Text = st.State == RuntimeState.Ok ? "OK" : st.State == RuntimeState.Missing ? "AUSENTE" : "REPARAR",
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 10.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = st.State == RuntimeState.Ok ? Good : st.State == RuntimeState.Missing ? Bad : Warn,
+                Margin = new Thickness(8, 0, 8, 0)
+            };
+            Grid.SetColumn(badge, 2);
+            grid.Children.Add(badge);
+
+            var btn = new Button
+            {
+                Style = (Style)FindResource("GhostButton"),
+                Content = "Reparar",
+                Tag = c.Id,
+                Height = 28,
+                Padding = new Thickness(12, 0, 12, 0),
+                FontSize = 11,
+                IsEnabled = !_runtimesBusy,
+                Visibility = st.State == RuntimeState.Ok ? Visibility.Collapsed : Visibility.Visible
+            };
+            btn.Click += RuntimeRepairOne_Click;
+            Grid.SetColumn(btn, 3);
+            grid.Children.Add(btn);
+
+            var tile = new Border { Background = new SolidColorBrush(Color.FromArgb(34, 91, 71, 151)), BorderBrush = new SolidColorBrush(Color.FromArgb(72, 137, 117, 211)), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(10, 8, 8, 8), Margin = new Thickness(0, 0, 0, 6), Child = grid };
+            RuntimesList.Children.Add(tile);
+        }
+
+        int ok = states.Count(x => x.State == RuntimeState.Ok);
+        var nr = SystemInfo.NeuralModelInstalled(_cfg.VodkaRoot) ? "instalado" : "ausente";
+        RuntimesStatus.Text = $"{ok} de {states.Count} componentes verificados · modelo NR: {nr}";
+        RuntimesStatus.Foreground = ok == states.Count ? Good : Warn;
+    }
+
+    private void RuntimeRepairOne_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button b && b.Tag is string id) _ = InstallRuntimesAsync(new[] { id });
+    }
+
+    private void RuntimesVerify_Click(object sender, RoutedEventArgs e) => _ = RefreshRuntimesAsync();
+
+    private void RuntimesPending_Click(object sender, RoutedEventArgs e)
+    {
+        if (_runtimeChecks.Count == 0)
+        {
+            _ = RefreshRuntimesAsync().ContinueWith(_ => Dispatcher.BeginInvoke(() => SelectPending()), TaskScheduler.Default);
+            return;
+        }
+        SelectPending();
+    }
+
+    private void SelectPending()
+    {
+        foreach (var kv in _runtimeChecks)
+        {
+            var status = RuntimesService.Components.First(x => x.Id == kv.Key);
+            var isOk = RuntimesService.VerifyOne(_cfg.VodkaRoot, status).State == RuntimeState.Ok;
+            kv.Value.IsChecked = !isOk;
+        }
+    }
+
+    private void RuntimesInstall_Click(object sender, RoutedEventArgs e)
+    {
+        var ids = _runtimeChecks.Where(kv => kv.Value.IsChecked == true).Select(kv => kv.Key).ToList();
+        if (ids.Count == 0)
+        {
+            ShowInfo("Marque pelo menos um componente (ou use \"Selecionar pendentes\").");
+            return;
+        }
+        var answer = MessageBox.Show(this, $"Baixar e verificar {ids.Count} componente(s)?\n\nOs arquivos vêm dos servidores oficiais e são conferidos por SHA-256.", "BRLauncher",
+            MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer == MessageBoxResult.Yes) _ = InstallRuntimesAsync(ids);
+    }
+
+    private async Task InstallRuntimesAsync(IEnumerable<string> ids)
+    {
+        if (_runtimesBusy) return;
+        _runtimesBusy = true;
+        var idList = ids.ToList();
+        var labels = idList.Select(id => RuntimesService.Components.FirstOrDefault(c => c.Id == id)?.Label ?? id).ToList();
+        var task = TaskCenter.Begin(
+            idList.Count == 1 ? $"Instalar/Reparar runtime · {labels[0]}" : $"Instalar/Reparar {idList.Count} runtimes",
+            "RUNTIMES");
+        task.Report(3, "Preparando script oficial get-runtimes.ps1...");
+        RuntimesInstallButton.IsEnabled = false;
+        RuntimesVerifyButton.IsEnabled = false;
+        RuntimesPendingButton.IsEnabled = false;
+        RuntimesLogBox.Clear();
+        RuntimesStatus.Text = "Instalando/reparando (baixa e verifica cada arquivo)…";
+        RuntimesStatus.Foreground = ScanProgressBrush;
+
+        int exitCode = -1;
+        int concluded = 0;
+        void Observe(string line)
+        {
+            task.Log(line);
+            if (line.Contains("is already verified", StringComparison.OrdinalIgnoreCase))
+            {
+                concluded = Math.Min(idList.Count, concluded + 1);
+                var label = line.Split(" is already verified")[0].Trim().TrimStart('[');
+                task.Report(5 + 88.0 * concluded / idList.Count, $"Já verificado: {label} ({concluded}/{idList.Count})");
+            }
+            else if (line.StartsWith("Downloading ", StringComparison.OrdinalIgnoreCase))
+            {
+                var what = line["Downloading ".Length..].Trim().TrimEnd('.');
+                task.Report(Math.Min(92, 5 + 88.0 * (concluded + 0.25) / idList.Count), $"Baixando e conferindo assinatura: {what}...");
+            }
+            else if (line.StartsWith("Verified runtime files are in", StringComparison.OrdinalIgnoreCase))
+            {
+                concluded = Math.Min(idList.Count, concluded + 1);
+                task.Report(Math.Min(95, 5 + 88.0 * concluded / idList.Count), $"Arquivos verificados por SHA-256 e gravados ({concluded}/{idList.Count})");
+            }
+        }
+        try
+        {
+            if (string.IsNullOrWhiteSpace(_cfg.VodkaRoot) || !Directory.Exists(_cfg.VodkaRoot))
+            {
+                task.Fail("Pasta do motor não configurada ou não encontrada.");
+                ShowInfo("Configure a pasta do motor em Configurações.");
+                return;
+            }
+
+            var proc = RuntimesService.StartInstall(_cfg.VodkaRoot, idList);
+            var sb = new System.Text.StringBuilder();
+            proc.OutputDataReceived += (_, ev) => { if (ev.Data != null) { AppendRuntimeLog(sb, ev.Data); Observe(ev.Data); } };
+            proc.ErrorDataReceived += (_, ev) => { if (ev.Data != null) { AppendRuntimeLog(sb, ev.Data); Observe(ev.Data); } };
+            proc.EnableRaisingEvents = true;
+            var exited = new TaskCompletionSource<int>();
+            proc.Exited += (_, _) => exited.TrySetResult(proc.ExitCode);
+            proc.BeginOutputReadLine();
+            proc.BeginErrorReadLine();
+
+            exitCode = await Task.WhenAny(exited.Task, Task.Delay(TimeSpan.FromMinutes(30))) == exited.Task
+                ? await exited.Task
+                : -1;
+            AppendRuntimeLog(sb, exitCode == 0 ? "== Concluído sem erros ==" : $"== Terminou com código {exitCode} ==");
+            if (exitCode == 0) task.Report(97, "Instalação concluída sem erros. Revalidando os runtimes...");
+            else task.Fail(exitCode == -1 ? "Tempo limite de 30 minutos excedido." : $"O instalador terminou com código {exitCode}. Veja o log na aba Runtimes.");
+        }
+        catch (Exception ex)
+        {
+            task.Fail("Falha ao instalar: " + ex.Message);
+            AppendRuntimeLog(new System.Text.StringBuilder(), "ERRO: " + ex.Message);
+        }
+        finally
+        {
+            _runtimesBusy = false;
+            RuntimesInstallButton.IsEnabled = true;
+            RuntimesVerifyButton.IsEnabled = true;
+            RuntimesPendingButton.IsEnabled = true;
+            await RefreshRuntimesAsync();
+            if (exitCode == 0) task.Complete($"Concluído: {idList.Count} componente(s) processado(s) e revalidado(s) por SHA-256.");
+        }
+    }
+
+    private void AppendRuntimeLog(System.Text.StringBuilder sb, string line)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            sb.AppendLine(line);
+            if (sb.Length > 120_000) sb.Remove(0, sb.Length - 90_000);
+            RuntimesLogBox.Text = sb.ToString();
+            RuntimesLogBox.ScrollToEnd();
+        });
+    }
+
+    private void RuntimesOpen_Click(object sender, RoutedEventArgs e)
+    {
+        var dir = _cfg.VodkaRoot;
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+        {
+            ShowInfo("Pasta do motor não encontrada.");
+            return;
+        }
+        TryStart("explorer.exe", $"\"{dir}\"");
+    }
+
+    // ============================================================
+    //  Mods
+    // ============================================================
+    private void RefreshMods()
+    {
+        var list = ModsService.Scan(_cfg);
+        ModsList.Children.Clear();
+        ModsDisableNativeSwitch.IsChecked = _cfg.DisableNativeMods;
+
+        if (list.Count == 0)
+        {
+            var folder = ModsService.MainFolder(_cfg) ?? "?";
+            ModsList.Children.Add(new TextBlock
+            {
+                Text = $"Nenhum mod encontrado em {folder}.\nColoque .dll ou .asi confiáveis ali (ou aponte a pasta extra em Configurações).",
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 12,
+                Foreground = (Brush)FindResource("MutedBrush"),
+                Margin = new Thickness(0, 6, 0, 6)
+            });
+            ModsStatus.Text = "0 mods";
+            ModsStatus.Foreground = Muted;
+            return;
+        }
+
+        foreach (var m in list)
+        {
+            var grid = new Grid { Margin = new Thickness(0) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var dot = new Ellipse
+            {
+                Width = 8, Height = 8,
+                Fill = m.Conflict ? Bad : m.Enabled ? Good : Muted,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 0, 0)
+            };
+            grid.Children.Add(dot);
+
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock
+            {
+                Text = m.Name + (m.Conflict ? "  ·  CONFLITO (mesmo nome nas duas pastas)" : ""),
+                FontSize = 12.5,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = m.Enabled ? (Brush)FindResource("TextBrush") : (Brush)FindResource("MutedBrush")
+            });
+            sp.Children.Add(new TextBlock
+            {
+                Text = $"{m.Folder}  ·  {m.Size / 1024.0:0} KB  ·  {(m.Enabled ? "ativo" : "desativado (.off)")}",
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 10.5,
+                Foreground = (Brush)FindResource("MutedBrush"),
+                Margin = new Thickness(0, 1, 0, 0)
+            });
+            Grid.SetColumn(sp, 1);
+            grid.Children.Add(sp);
+
+            var btn = new Button
+            {
+                Style = (Style)FindResource("GhostButton"),
+                Content = m.Enabled ? "Desativar" : "Ativar",
+                Tag = m,
+                Height = 28,
+                Padding = new Thickness(12, 0, 12, 0),
+                FontSize = 11,
+                Margin = new Thickness(8, 0, 0, 0)
+            };
+            btn.Click += ModToggle_Click;
+            Grid.SetColumn(btn, 2);
+            grid.Children.Add(btn);
+
+            ModsList.Children.Add(grid);
+        }
+
+        int on = list.Count(x => x.Enabled), off = list.Count - on, conflict = list.Count(x => x.Conflict);
+        ModsStatus.Text = $"{on} ativo(s) · {off} desativado(s)" + (conflict > 0 ? $" · {conflict} em conflito" : "");
+        ModsStatus.Foreground = conflict > 0 ? Bad : on > 0 ? Good : Muted;
+    }
+
+    private void LoadModProfilesIntoUi()
+    {
+        if (ModProfileCombo == null) return;
+        var selected = ModProfileCombo.SelectedItem?.ToString();
+        ModProfileCombo.Items.Clear();
+        foreach (var name in ModsService.ListProfiles()) ModProfileCombo.Items.Add(name);
+        if (!string.IsNullOrWhiteSpace(selected)) ModProfileCombo.SelectedItem = selected;
+    }
+
+    private async void ModsIntegrity_Click(object sender, RoutedEventArgs e)
+    {
+        ModsIntegrityStatus.Text = "Calculando hashes...";
+        var task = TaskCenter.Begin("Gerar manifesto de integridade dos mods", "MODS");
+        task.Report(-1, "Calculando SHA-256 de cada DLL/ASI da pasta de mods...");
+        try
+        {
+            var path = await Task.Run(() => ModsService.SaveIntegrityReport(_cfg));
+            var count = ModsService.BuildIntegrity(_cfg).Count;
+            ModsIntegrityStatus.Text = $"{count} arquivo(s) · manifesto salvo";
+            ModsIntegrityStatus.Foreground = Good;
+            task.Complete($"{count} arquivo(s) conferido(s) · manifesto salvo em Dados\\{Path.GetFileName(path)}.");
+        }
+        catch (Exception ex) { ModsIntegrityStatus.Text = "Falha: " + ex.Message; ModsIntegrityStatus.Foreground = Bad; task.Fail("Falha: " + ex.Message); }
+    }
+
+    private void ModsSaveProfile_Click(object sender, RoutedEventArgs e)
+    {
+        var task = TaskCenter.Begin("Salvar loadout de mods", "MODS");
+        task.Report(35, "Lendo mods ativos e gravando o loadout...");
+        try { var path = ModsService.SaveProfile(_cfg, ModProfileNameBox.Text); task.Report(90, $"Loadout gravado: {Path.GetFileName(path)}"); LoadModProfilesIntoUi(); ModProfileCombo.SelectedItem = Path.GetFileNameWithoutExtension(path); ModsIntegrityStatus.Text = "Loadout salvo sem apagar arquivos."; ModsIntegrityStatus.Foreground = Good; task.Complete($"Loadout \"{Path.GetFileNameWithoutExtension(path)}\" salvo sem apagar arquivos."); }
+        catch (Exception ex) { ModsIntegrityStatus.Text = ex.Message; ModsIntegrityStatus.Foreground = Warn; task.Fail(ex.Message); }
+    }
+
+    private void ModsApplyProfile_Click(object sender, RoutedEventArgs e)
+    {
+        if (GameRunner.IsRunning) { ShowInfo("Feche o jogo antes de aplicar um loadout."); return; }
+        var name = ModProfileCombo.SelectedItem?.ToString();
+        if (string.IsNullOrWhiteSpace(name)) { ModsIntegrityStatus.Text = "Selecione um loadout."; ModsIntegrityStatus.Foreground = Warn; return; }
+        var task = TaskCenter.Begin($"Aplicar loadout de mods · {name}", "MODS");
+        task.Report(25, "Comparando os mods ativos com o loadout e renomeando os arquivos...");
+        var r = ModsService.ApplyProfile(_cfg, name); RefreshMods();
+        ModsIntegrityStatus.Text = $"Loadout aplicado: {r.Changed} alterado(s)" + (r.Failed > 0 ? $" · {r.Failed} falha(s)" : "");
+        ModsIntegrityStatus.Foreground = r.Failed > 0 ? Warn : Good;
+        if (r.Failed > 0) task.Fail(ModsIntegrityStatus.Text); else task.Complete(ModsIntegrityStatus.Text);
+    }
+    private void ModToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b || b.Tag is not ModEntry m) return;
+        if (GameRunner.IsRunning)
+        {
+            ShowInfo("Feche o jogo antes de ativar/desativar mods.");
+            return;
+        }
+        var task = TaskCenter.Begin((m.Enabled ? "Desativar mod · " : "Ativar mod · ") + m.Name, "MODS");
+        task.Report(45, $"Renomeando {m.Name} em {m.Folder}...");
+        var r = ModsService.SetEnabled(m, !m.Enabled);
+        if (!r.Ok) { task.Fail("Não foi possível: " + r.Error); ShowInfo("Não foi possível: " + r.Error); }
+        else task.Complete(m.Enabled ? $"{m.Name} desativado (renomeado para .off)." : $"{m.Name} reativado.");
+        RefreshMods();
+    }
+
+    private void ModsRefresh_Click(object sender, RoutedEventArgs e) => RefreshMods();
+
+    private void ModsAllOn_Click(object sender, RoutedEventArgs e) => ModsSetAll(true);
+
+    private void ModsAllOff_Click(object sender, RoutedEventArgs e) => ModsSetAll(false);
+
+    private void ModsSetAll(bool enabled)
+    {
+        if (GameRunner.IsRunning)
+        {
+            ShowInfo("Feche o jogo antes de ativar/desativar mods.");
+            return;
+        }
+        var answer = MessageBox.Show(this, enabled ? "Ativar todos os mods?" : "Desativar todos os mods? (nada é apagado, só renomeado com .off)", "BRLauncher",
+            MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+        var task = TaskCenter.Begin(enabled ? "Ativar todos os mods" : "Desativar todos os mods", "MODS");
+        task.Report(20, "Renomeando os arquivos .dll/.asi conforme solicitado...");
+        var (changed, failed) = ModsService.SetAll(_cfg, enabled);
+        RefreshMods();
+        ModsStatus.Text = $"{changed} alterado(s)" + (failed > 0 ? $" · {failed} falha(s)" : "");
+        if (failed > 0) task.Fail(ModsStatus.Text); else task.Complete(ModsStatus.Text);
+    }
+
+    private void ModsOpen_Click(object sender, RoutedEventArgs e)
+    {
+        var dir = ModsService.MainFolder(_cfg);
+        if (dir == null || !Directory.Exists(dir))
+        {
+            ShowInfo("Pasta mods\\ não encontrada ao lado do motor gráfico.");
+            return;
+        }
+        TryStart("explorer.exe", $"\"{dir}\"");
+    }
+
+    private void ModsDisableNative_Click(object sender, RoutedEventArgs e)
+    {
+        _cfg.DisableNativeMods = ModsDisableNativeSwitch.IsChecked == true;
+        _cfg.Save();
+        RefreshMods();
+    }
+
+    // ============================================================
+    //  Avançado
+    // ============================================================
+    private void LoadAdvancedIntoUi()
+    {
+        SelectTag(DlssPresetCombo, _cfg.DlssPreset);
+        SelectTag(DlssInt8Combo, _cfg.DlssInt8);
+        SelectTag(SubrenderWorkersCombo, _cfg.SubrenderWorkers.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        SelectTag(PsInputCombo, _cfg.PsInput);
+        SelectTag(DsStrengthCombo, _cfg.DsTriggerStrength);
+        SelectTag(DsLightbarCombo, _cfg.DsLightbar);
+        SelectTag(PrepareModeCombo, _cfg.PrepareMode);
+
+        MipBiasBox.Text = _cfg.MipBias?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+        StreamBudgetBox.Text = _cfg.StreamBudgetMb?.ToString() ?? "";
+        CardBudgetBox.Text = _cfg.CardBudgetMb?.ToString() ?? "";
+        KeptMipsBox.Text = _cfg.KeptMipsMb?.ToString() ?? "";
+        DstorageBox.Text = _cfg.DStorageCacheGb?.ToString() ?? "";
+
+        LazyPipelinesSwitch.IsChecked = _cfg.LazyPipelines;
+        MfgSwitch.IsChecked = _cfg.UseMfgUnlocker;
+        PerfOverlaySwitch.IsChecked = _cfg.PerfOverlay;
+        HideBannerSwitch.IsChecked = _cfg.HidePipelineBanner;
+        DredSwitch.IsChecked = _cfg.GpuCrashDiagnostics;
+        WeatherSwitch.IsChecked = _cfg.WeatherFix;
+        RainSwitch.IsChecked = _cfg.RainFix;
+        SkipIntroSwitch.IsChecked = _cfg.SkipIntro;
+        DsTriggersSwitch.IsChecked = _cfg.DsTriggers;
+        DsHapticsSwitch.IsChecked = _cfg.DsHaptics;
+    }
+
+    private void SaveAdvanced_Click(object sender, RoutedEventArgs e)
+    {
+        var task = TaskCenter.Begin("Salvar opções avançadas", "AVANÇADO");
+        task.Report(30, "Validando e gravando opções LARP_* em Dados\\config.json...");
+        _cfg.DlssPreset = SelectedTag(DlssPresetCombo) is { Length: > 0 } p ? p : "default";
+        _cfg.DlssInt8 = SelectedTag(DlssInt8Combo) is { Length: > 0 } i ? i : "off";
+        _cfg.SubrenderWorkers = int.TryParse(SelectedTag(SubrenderWorkersCombo), out var w) ? w : 0;
+        _cfg.PsInput = SelectedTag(PsInputCombo) is { Length: > 0 } ps ? ps : "auto";
+        _cfg.DsTriggerStrength = SelectedTag(DsStrengthCombo) is { Length: > 0 } ds ? ds : "strong";
+        _cfg.DsLightbar = SelectedTag(DsLightbarCombo) is { Length: > 0 } lb ? lb : "dynamic";
+        _cfg.PrepareMode = SelectedTag(PrepareModeCombo) is { Length: > 0 } pm ? pm : "full";
+
+        _cfg.MipBias = ParseDoubleBox(MipBiasBox);
+        _cfg.StreamBudgetMb = ParseLongBox(StreamBudgetBox);
+        _cfg.CardBudgetMb = ParseLongBox(CardBudgetBox);
+        _cfg.KeptMipsMb = ParseLongBox(KeptMipsBox);
+        _cfg.DStorageCacheGb = ParseLongBox(DstorageBox);
+
+        _cfg.LazyPipelines = LazyPipelinesSwitch.IsChecked == true;
+        _cfg.UseMfgUnlocker = MfgSwitch.IsChecked == true;
+        _cfg.PerfOverlay = PerfOverlaySwitch.IsChecked == true;
+        _cfg.HidePipelineBanner = HideBannerSwitch.IsChecked == true;
+        _cfg.GpuCrashDiagnostics = DredSwitch.IsChecked == true;
+        _cfg.WeatherFix = WeatherSwitch.IsChecked == true;
+        _cfg.RainFix = RainSwitch.IsChecked == true;
+        _cfg.SkipIntro = SkipIntroSwitch.IsChecked == true;
+        _cfg.DsTriggers = DsTriggersSwitch.IsChecked == true;
+        _cfg.DsHaptics = DsHapticsSwitch.IsChecked == true;
+
+        _cfg.Save();
+        LoadAdvancedIntoUi();
+        AdvancedStatus.Text = GameRunner.IsRunning ? "Salvo. Reinicie o jogo para aplicar." : "Salvo.";
+        AdvancedStatus.Foreground = Good;
+        task.Complete(GameRunner.IsRunning
+            ? "Opções avançadas salvas. Reinicie o jogo para aplicar."
+            : "Opções avançadas salvas em config.json.");
+    }
+
+    private void ResetAdvanced_Click(object sender, RoutedEventArgs e)
+    {
+        var task = TaskCenter.Begin("Restaurar opções avançadas padrão", "AVANÇADO");
+        task.Report(35, "Gravando valores padrão do VODKA em config.json...");
+        var d = new LauncherConfig();
+        _cfg.DlssPreset = d.DlssPreset; _cfg.DlssInt8 = d.DlssInt8; _cfg.MipBias = null;
+        _cfg.SubrenderWorkers = 0; _cfg.LazyPipelines = false; _cfg.UseMfgUnlocker = true;
+        _cfg.PerfOverlay = false; _cfg.HidePipelineBanner = false; _cfg.GpuCrashDiagnostics = false;
+        _cfg.WeatherFix = false; _cfg.RainFix = false; _cfg.SkipIntro = true;
+        _cfg.PsInput = "auto"; _cfg.DsTriggers = true; _cfg.DsHaptics = true;
+        _cfg.DsTriggerStrength = "strong"; _cfg.DsLightbar = "dynamic";
+        _cfg.StreamBudgetMb = null; _cfg.CardBudgetMb = null; _cfg.KeptMipsMb = null; _cfg.DStorageCacheGb = null;
+        _cfg.PrepareMode = "full";
+        _cfg.Save();
+        LoadAdvancedIntoUi();
+        AdvancedStatus.Text = "Padrões restaurados.";
+        AdvancedStatus.Foreground = Warn;
+        task.Complete("Padrões restaurados e salvos.");
+    }
+
+    private static long? ParseLongBox(TextBox box) =>
+        long.TryParse(box.Text?.Trim(), out var v) && v >= 0 ? v : null;
+
+    private static double? ParseDoubleBox(TextBox box) =>
+        double.TryParse(box.Text?.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) && double.IsFinite(v)
+            ? v : null;
+
+    private static Brush StatusBrush(CheckStatus s) => s switch
+    {
+        CheckStatus.Ok => Good,
+        CheckStatus.Warn => Warn,
+        CheckStatus.Bad => Bad,
+        _ => Muted
+    };
+
+    // ============================================================
+    //  Helpers
+    // ============================================================
+    private static readonly System.Windows.Media.Brush Good =
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x3B, 0xE0, 0x8F));
+
+    private static readonly System.Windows.Media.Brush Warn =
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0xC2, 0x4B));
+
+    private static readonly System.Windows.Media.Brush Bad =
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0x4D, 0x7D));
+
+    private static readonly System.Windows.Media.Brush Muted =
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x8F, 0x88, 0xBE));
+
+    private static readonly System.Windows.Media.Brush ScanProgressBrush =
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x9C, 0xEB, 0xFF));
+
+    private static readonly System.Windows.Media.Brush ScanDoneBrush =
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x7C, 0xF0, 0xBC));
+
+    private static void SelectTag(ComboBox combo, string? tag)
+    {
+        foreach (var item in combo.Items.OfType<ComboBoxItem>())
+        {
+            if (string.Equals(item.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedItem = item;
+                return;
+            }
+        }
+        if (combo.SelectedIndex < 0 && combo.Items.Count > 0) combo.SelectedIndex = 0;
+    }
+
+    private static string SelectedTag(ComboBox combo) => (combo.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+
+    private void ShowInfo(string message) =>
+        MessageBox.Show(this, message, "BRLauncher", MessageBoxButton.OK, MessageBoxImage.Information);
+
+    private static void TryStart(string file, string? args = null)
+    {
+        try
+        {
+            var psi = new ProcessStartInfo(file) { UseShellExecute = true };
+            if (!string.IsNullOrWhiteSpace(args)) psi.Arguments = args;
+            Process.Start(psi);
+        }
+        catch { }
+    }
+}
