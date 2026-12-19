@@ -16,6 +16,9 @@ COMO USAR
      o BRLauncher resolve a build, localiza o early_xmas sozinho (campo vazio =
      detectar) e junta as duas pastas antes de jogar — ver a seção
      "JUNÇÃO BUILD + EARLY_XMAS" no fim deste arquivo
+  6. Mods → "Compilar mods e gerar zips": cria/atualiza a pasta Mods\ do
+     BRLauncher (fontes, prontos, compilados e pacotes .zip), sem instalar nada
+     no runtime VODKA — ver a seção "BIBLIOTECA DE MODS" no fim deste arquivo
 
 ESCANEAR PC (configuração automática)
   Lê GPU/VRAM e driver (nvidia-smi ou registro do Windows), RAM, CPU/threads,
@@ -561,3 +564,60 @@ VALIDAÇÃO (18/12):
   - Repositório Git: README.md na pasta do projeto explica o que entra e o
     que fica fora do Git (bin/obj/Dados/Backups/Runtime/Perfis/Volante),
     como compilar/publicar e os comandos para conectar e enviar ao GitHub.
+
+
+================================================================
+BIBLIOTECA DE MODS — PASTA MODS\, COMPILAÇÃO E PACOTES .ZIP (18/12 · v1.5.0)
+================================================================
+
+O QUE É
+  A pasta Mods\ ao lado do BRLauncher.exe guarda os mods do launcher:
+    Fontes\      código-fonte (ex.: Kerosene-main, copiado do runtime sem build\)
+    Prontos\     mods prontos copiados de Runtime\VODKA\mods (somente leitura):
+                 Kerosene.asi, ViceHook.dll, WheelBridge.asi/.ini, pastas de dados
+                 Kerosene\, WheelBridge\, Menyoo-...; logs, .off/.disabled e pastas
+                 *UpdateStaging_* não são copiados; WheelBridge.ini nunca é
+                 sobrescrito na biblioteca
+    Compilados\  resultado do build: Kerosene\Kerosene.asi + Kerosene\Kerosene\
+                 (dados) + build-info.json (versão, SHA-256, data, duração) + build.log
+    Pacotes\     .zip prontos: Kerosene-<versão>.zip (mod compilado + LEIA.txt +
+                 licenças), WheelBridge-<versão>.zip, ViceHook.zip, Menyoo-*.zip
+                 e SHA256SUMS.txt com o SHA-256 de cada pacote
+    mods-library.json  manifesto com nome, versão, tamanho, arquivos, SHA-256 e data
+    LEIA.txt     guia da própria pasta
+
+COMO USAR (página Mods)
+  - "Compilar mods e gerar zips": cria a estrutura, importa fontes/prontos do
+    runtime (leitura), compila cada fonte com build.bat (MSVC / Visual Studio
+    Build Tools) em área temporária, guarda em Compilados\ e gera/atualiza os .zip.
+    Ao terminar, mostra o caminho do pacote do mod compilado.
+  - "Importar mods do VODKA": só copia fontes/prontos para a biblioteca.
+  - "Abrir pasta Mods": abre a pasta no Explorer.
+  - Nada é instalado no runtime VODKA: Runtime\VODKA, vodka.exe,
+    BRLauncherGame.exe e WheelBridge.ini ficam intactos. A instalação do .zip no
+    jogo é manual (instruções no LEIA.txt de cada pacote).
+  - Arquivo substituído (ex.: Kerosene.asi recompilado ou zip refeito) é guardado
+    antes em Backups\Mods_<datahora>\; arquivo idêntico não é reescrito.
+
+LINHA DE COMANDO
+  BRLauncher.exe --compilemods
+    faz o fluxo completo sem abrir a janela; log em Dados\mods-library.log;
+    exit 0 = OK. A 2ª execução é idempotente (0 copiados, tudo idêntico).
+
+VALIDAÇÃO (18/12 · v1.5.0)
+  - Kerosene 0.11.1-alpha compilado com build.bat/MSVC (83,3 s) em
+    Compilados\Kerosene\Kerosene.asi (3.611.648 bytes); pasta de dados
+    Kerosene\ com 230 arquivos; pacote Kerosene-0.11.1-alpha.zip com 237
+    entradas (asi + dados + LEIA.txt + licenças + CHANGELOG); SHA-256 do .asi
+    extraído confere com o compilado.
+  - 1ª execução: 3.294 arquivos importados (0 erros); 2ª execução: 0 copiados /
+    3.294 idênticos, com backup em Backups\Mods_20261218-234524\ (asi + 4 zips).
+  - Runtime VODKA intacto (Kerosene.asi, ViceHook.dll, WheelBridge.asi/.ini com
+    os mesmos tamanhos/hashes e datas); Mods\ com 305,3 MB em 3.534 arquivos.
+  - --selftest 10/10 + nome-processo + atualizacoes + inicio + camera + juncao +
+    "biblioteca-mods: OK (pasta Mods\ · 1 fonte(s) · 11 pronto(s) ·
+    1 compilado(s) (Kerosene 0.11.1-alpha ...) · 4 pacote(s) ·
+    SHA-256/zip/manifesto=ok)".
+  - Versão 1.5.0; build Release 0 avisos/0 erros; publish em Desktop\BRLauncher
+    (BRLauncher.exe 10.346.675 bytes, 1.5.0.0); captura selftest_4.png (página
+    Mods com o cartão da biblioteca) conferida.

@@ -24,6 +24,9 @@ build do jogo com a pasta do executável (`early_xmas`) antes de abrir o jogo.
   shaders pelo runtime, com log ao vivo.
 - **Mods, DLLs, runtimes e opções avançadas**: manifesto com SHA-256, ativar/desativar
   mods, loadouts, verificação de DLLs e ajustes de lançamento (`LARP_*`).
+- **Biblioteca de mods (`Mods\`)**: pasta própria do launcher com fontes, mods prontos,
+  binários compilados e pacotes `.zip`; compila os mods com código-fonte (`build.bat`/MSVC)
+  sem instalar nada no runtime VODKA.
 - **Volante HORI Force**: página Volante com rotação, telemetria e barras de
   acelerador/freio (somente leitura). O BRLauncher não altera `WheelBridge.ini`.
 - **Câmera**: desliga o override de 1ª pessoa do VODKA (`first_person = off` e
@@ -61,6 +64,7 @@ Feche o `BRLauncher.exe` em execução antes de publicar por cima. O publish ger
 | `BRLauncher.exe --profile "PC Fraco"` | Aplica um perfil no `settings.ini` do runtime e sai |
 | `BRLauncher.exe --assemble "<build>" "<early_xmas>"` | Só junta as pastas (log em `Dados\juncao-cli.log`) |
 | `BRLauncher.exe --launch` | Junta, salva o config e inicia o jogo sem abrir a janela |
+| `BRLauncher.exe --compilemods` | Importa fontes/prontos, compila os mods com `build.bat` e gera os `.zip` em `Mods\Pacotes\` (log em `Dados\mods-library.log`) |
 
 ## Como o jogo é montado (build + `early_xmas`)
 
@@ -113,6 +117,42 @@ Configurável em **Configurações → Atualizações automáticas**:
 
 Verificação ao abrir e a cada 6 h; logs em `Dados\Updates\update.log`.
 
+## Biblioteca de mods (`Mods\`)
+
+A página **Mods** tem o cartão *Biblioteca de mods do BRLauncher*, com os botões
+**Compilar mods e gerar zips**, **Importar mods do VODKA** e **Abrir pasta Mods**.
+A pasta fica ao lado do `BRLauncher.exe` e é gerada em tempo de execução (não entra
+no Git):
+
+```text
+Mods/
+  Fontes/       código-fonte copiado de Runtime\VODKA\mods (ex.: Kerosene-main)
+  Prontos/      mods prontos (.asi/.dll, pastas de dados e documentação)
+  Compilados/   <Mod>\<Mod>.asi + <Mod>\<Mod>\ (dados) + build-info.json + build.log
+  Pacotes/      .zip do mod compilado e dos mods prontos + SHA256SUMS.txt
+  mods-library.json   manifesto (nome, versão, tamanho, arquivos, SHA-256, data)
+  LEIA.txt            guia da pasta
+```
+
+`Services\ModsLibraryService.cs` faz o fluxo:
+
+1. **Importa** fontes e mods prontos de `Runtime\VODKA\mods` **somente para leitura**
+   (o runtime não é alterado). Logs, `.off`/`.disabled` e pastas `*UpdateStaging_*`
+   são ignorados; `WheelBridge.ini` nunca é sobrescrito na biblioteca.
+2. **Compila** cada fonte com `build.bat` (MSVC/Visual Studio Build Tools, via
+   `vswhere`) numa área temporária; o artefato (`build\*.asi`/`*.dll`) e a pasta
+   `data\` vão para `Compilados\<Mod>\`, com `build-info.json` e SHA-256.
+3. **Empacota**: o mod compilado vira `Pacotes\<Mod>-<versão>.zip` (asi + dados +
+   `LEIA.txt` + licenças) e os mods prontos viram `Pacotes\<nome>.zip`. Arquivos
+   substituídos são guardados antes em `Backups\Mods_<datahora>\`.
+4. **Registra**: grava `mods-library.json`, `Pacotes\SHA256SUMS.txt` e
+   `Dados\mods-library.log`.
+
+Nada é instalado no runtime automaticamente: para usar o mod compilado, copie o
+conteúdo do `.zip` para `Runtime\VODKA\mods` com o jogo fechado (instruções no
+`LEIA.txt` do pacote). O autoteste confere a pasta, os hashes, os zips e o manifesto
+(`biblioteca-mods: OK`).
+
 ## Estrutura do projeto
 
 ```text
@@ -123,6 +163,7 @@ Gta6Launcher/
   Services\
     GameAssemblyService.cs  junção build + early_xmas
     GameRunner.cs           monta o ambiente LARP_* e inicia o BRLauncherGame.exe
+    ModsLibraryService.cs   pasta Mods\, importação, compilação e pacotes .zip
     RuntimeTweaksService.cs câmera 1ª pessoa/Kerosene (F4/F12), com backup
     UpdateService.cs        auto-atualização do launcher e do runtime VODKA
     PcSetupService.cs       verificações do PC Setup e preparação de shaders

@@ -35,6 +35,7 @@ public partial class MainWindow : Window
     private bool _setupBusy;
     private bool _runtimesBusy;
     private bool _runtimesVerified;
+    private bool _modsLibraryBusy;
     private readonly bool _isSelfTest = Environment.GetCommandLineArgs().Contains("--selftest");
     private readonly Dictionary<string, CheckBox> _runtimeChecks = new();
     // atualizações automáticas (BRLauncher + runtime VODKA)
@@ -180,7 +181,7 @@ public partial class MainWindow : Window
             IntroLogo.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(0.82, 1.0, TimeSpan.FromMilliseconds(900)) { EasingFunction = ease });
             IntroLogo.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(0.82, 1.0, TimeSpan.FromMilliseconds(900)) { EasingFunction = ease });
             IntroSubtitle.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(700)) { BeginTime = TimeSpan.FromMilliseconds(300), EasingFunction = ease });
-            IntroStatus.Text = "LOADING VICE CITY RENDER PATH // 1.4";
+            IntroStatus.Text = "LOADING VICE CITY RENDER PATH // 1.5";
             IntroLine.BeginAnimation(WidthProperty, new System.Windows.Media.Animation.DoubleAnimation(20, 360, TimeSpan.FromMilliseconds(1100)) { BeginTime = TimeSpan.FromMilliseconds(250), EasingFunction = ease });
             await Task.Delay(2100);
             var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(520)) { EasingFunction = ease };
@@ -214,7 +215,7 @@ public partial class MainWindow : Window
                 var t0 = PageTitle.Text;
                 await Task.Delay(i is 2 or 3 ? 4000 : 2000);
                 var sb = new System.Text.StringBuilder();
-                foreach (var nm in new[] { "SetupStatus", "SetupList", "PrepStatus", "RuntimesStatus", "ModsStatus", "AdvancedStatus", "WheelAsiStatus", "WheelFolderStatus", "WheelToggleButton", "TasksSummaryText", "TasksList" })
+                foreach (var nm in new[] { "SetupStatus", "SetupList", "PrepStatus", "RuntimesStatus", "ModsLibraryStatus", "ModsStatus", "AdvancedStatus", "WheelAsiStatus", "WheelFolderStatus", "WheelToggleButton", "TasksSummaryText", "TasksList" })
                     if (FindName(nm) is FrameworkElement fe)
                         sb.Append($"{nm}={(fe is System.Windows.Controls.TextBlock tb ? tb.Text : fe is Panel pn ? pn.Children.Count + " itens" : "?")}; ");
                 log.AppendLine($"    conteúdo: {sb}");
@@ -284,6 +285,12 @@ public partial class MainWindow : Window
             log.AppendLine($"juncao: {(jok ? "OK" : "FALHA")} ({jdetail})");
         }
         catch (Exception ex) { log.AppendLine("juncao: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
+            var (mok, mdetail) = ModsLibraryService.SelfTest();
+            log.AppendLine($"biblioteca-mods: {(mok ? "OK" : "FALHA")} ({mdetail})");
+        }
+        catch (Exception ex) { log.AppendLine("biblioteca-mods: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try { File.WriteAllText(Path.Combine(dir, "selftest.log"), log.ToString()); } catch { }
         Application.Current.Shutdown();
     }
@@ -2617,6 +2624,7 @@ public partial class MainWindow : Window
     // ============================================================
     private void RefreshMods()
     {
+        RefreshModsLibrary();
         var list = ModsService.Scan(_cfg);
         ModsList.Children.Clear();
         ModsDisableNativeSwitch.IsChecked = _cfg.DisableNativeMods;
@@ -2788,6 +2796,100 @@ public partial class MainWindow : Window
             return;
         }
         TryStart("explorer.exe", $"\"{dir}\"");
+    }
+
+    // ============================================================
+    //  Biblioteca de mods do BRLauncher (pasta Mods\)
+    // ============================================================
+    private void RefreshModsLibrary()
+    {
+        try
+        {
+            var s = ModsLibraryService.Snapshot();
+            ModsLibraryStatus.Text = s.Detail;
+            ModsLibraryStatus.Foreground = s.Exists ? Good : Muted;
+        }
+        catch (Exception ex)
+        {
+            ModsLibraryStatus.Text = "Não foi possível ler a biblioteca Mods\\: " + ex.Message;
+            ModsLibraryStatus.Foreground = Warn;
+        }
+    }
+
+    private async void ModsLibraryCompile_Click(object sender, RoutedEventArgs e)
+    {
+        if (_modsLibraryBusy)
+        {
+            ShowInfo("A biblioteca de mods já está sendo processada. Aguarde terminar.");
+            return;
+        }
+        _modsLibraryBusy = true;
+        var task = TaskCenter.Begin("Compilar mods e gerar pacotes .zip", "MODS");
+        ModsLibraryStatus.Text = "Preparando a biblioteca Mods\\...";
+        ModsLibraryStatus.Foreground = Muted;
+        try
+        {
+            task.Report(1, "Criando/importando fontes e prontos e compilando com build.bat...");
+            var res = await Task.Run(() => ModsLibraryService.BuildAll(_cfg, (msg, pct) => task.Report(pct, msg)));
+            RefreshModsLibrary();
+            if (res.Ok)
+            {
+                task.Complete(res.Message);
+                var extra = res.PackagePath.Length > 0 ? $"\n\nPacote do mod compilado:\n{res.PackagePath}" : "";
+                if (res.Warnings.Count > 0) extra += "\n\nAvisos: " + string.Join(" | ", res.Warnings);
+                ShowInfo(res.Message + extra);
+            }
+            else
+            {
+                task.Fail(res.Message);
+                ShowInfo("A biblioteca foi concluída com falhas:\n" + res.Message);
+            }
+        }
+        catch (Exception ex)
+        {
+            ModsLibraryStatus.Text = "Falha: " + ex.Message;
+            ModsLibraryStatus.Foreground = Bad;
+            task.Fail("Falha: " + ex.Message);
+        }
+        finally { _modsLibraryBusy = false; }
+    }
+
+    private async void ModsLibraryImport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_modsLibraryBusy)
+        {
+            ShowInfo("A biblioteca de mods já está sendo processada. Aguarde terminar.");
+            return;
+        }
+        _modsLibraryBusy = true;
+        var task = TaskCenter.Begin("Importar mods do VODKA para Mods\\", "MODS");
+        task.Report(1, "Copiando fontes e mods prontos do runtime (somente leitura)...");
+        try
+        {
+            var res = await Task.Run(() => ModsLibraryService.Import(_cfg, (msg, pct) => task.Report(pct, msg)));
+            RefreshModsLibrary();
+            if (res.Ok) task.Complete(res.Message);
+            else task.Fail(res.Message);
+            ShowInfo(res.Message);
+        }
+        catch (Exception ex)
+        {
+            ModsLibraryStatus.Text = "Falha: " + ex.Message;
+            ModsLibraryStatus.Foreground = Bad;
+            task.Fail("Falha: " + ex.Message);
+        }
+        finally { _modsLibraryBusy = false; }
+    }
+
+    private void ModsLibraryOpen_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            ModsLibraryService.EnsureStructure();
+            RefreshModsLibrary();
+            TryStart("explorer.exe", $"\"{ModsLibraryService.LibraryDir}\"");
+        }
+        catch (Exception ex) { ShowInfo("Não foi possível abrir a pasta Mods\\: " + ex.Message); }
     }
 
     private void ModsDisableNative_Click(object sender, RoutedEventArgs e)

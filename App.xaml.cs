@@ -95,6 +95,33 @@ public partial class App : Application
             return;
         }
 
+        // BRLauncher.exe --compilemods
+        // Cria/atualiza a biblioteca Mods\ (importa fontes e prontos do runtime, compila quem tem
+        // build.bat e gera os .zip em Pacotes\) sem abrir a janela; log em Dados\mods-library.log.
+        if (args.Contains("--compilemods"))
+        {
+            var code = 0;
+            try
+            {
+                var cfg = LauncherConfig.Load();
+                var res = ModsLibraryService.BuildAll(cfg);
+                code = res.Ok ? 0 : 4;
+            }
+            catch (Exception ex)
+            {
+                code = 4;
+                try
+                {
+                    Directory.CreateDirectory(AppPaths.DataDir);
+                    File.AppendAllText(Path.Combine(AppPaths.DataDir, "mods-library.log"),
+                        Environment.NewLine + "ERRO: " + ex + Environment.NewLine);
+                }
+                catch { }
+            }
+            Shutdown(code);
+            return;
+        }
+
         base.OnStartup(e);
     }
 }
