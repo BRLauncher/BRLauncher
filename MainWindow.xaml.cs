@@ -38,7 +38,7 @@ public partial class MainWindow : Window
     private bool _modsLibraryBusy;
     private readonly bool _isSelfTest = Environment.GetCommandLineArgs().Contains("--selftest");
     private readonly Dictionary<string, CheckBox> _runtimeChecks = new();
-    // atualizações automáticas (BRLauncher + runtime VODKA)
+    // atualizações automáticas (BRLauncher + runtime do jogo)
     private bool _uiReady;
     private bool _loadingConfigUi;
     private bool _updateCheckRunning;
@@ -181,7 +181,7 @@ public partial class MainWindow : Window
             IntroLogo.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(0.82, 1.0, TimeSpan.FromMilliseconds(900)) { EasingFunction = ease });
             IntroLogo.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(0.82, 1.0, TimeSpan.FromMilliseconds(900)) { EasingFunction = ease });
             IntroSubtitle.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(700)) { BeginTime = TimeSpan.FromMilliseconds(300), EasingFunction = ease });
-            IntroStatus.Text = "LOADING VICE CITY RENDER PATH // 1.5";
+            IntroStatus.Text = "LOADING VICE CITY RENDER PATH // 1.6";
             IntroLine.BeginAnimation(WidthProperty, new System.Windows.Media.Animation.DoubleAnimation(20, 360, TimeSpan.FromMilliseconds(1100)) { BeginTime = TimeSpan.FromMilliseconds(250), EasingFunction = ease });
             await Task.Delay(2100);
             var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(520)) { EasingFunction = ease };
@@ -245,12 +245,12 @@ public partial class MainWindow : Window
         try
         {
             var branded = GameRunner.LaunchExe(_cfg);
-            var original = GameRunner.VodkaExe(_cfg);
+            var original = GameRunner.RuntimeExe(_cfg);
             bool same = branded != null && original != null && File.Exists(branded) && File.Exists(original) &&
                         Path.GetFileName(branded).Equals("BRLauncherGame.exe", StringComparison.OrdinalIgnoreCase) &&
                         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(branded))) ==
                         Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(original)));
-            log.AppendLine($"nome-processo: {(same ? "OK" : "FALHA")} (BRLauncherGame.exe idêntico ao vodka.exe; janela = {GameRunner.WindowTitle})");
+            log.AppendLine($"nome-processo: {(same ? "OK" : "FALHA")} (BRLauncherGame.exe é o executável do runtime; janela = {GameRunner.WindowTitle})");
         }
         catch (Exception ex) { log.AppendLine("nome-processo: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try
@@ -383,7 +383,7 @@ public partial class MainWindow : Window
     {
         if (_runtimeUpdating || _closingForUpdate)
         {
-            ShowInfo("A atualização do runtime VODKA está sendo aplicada. Aguarde alguns instantes.");
+            ShowInfo("A atualização do runtime BRLauncher está sendo aplicada. Aguarde alguns instantes.");
             return;
         }
         if (GameRunner.IsRunning)
@@ -477,7 +477,7 @@ public partial class MainWindow : Window
         if (_runtimeUpdate != null)
         {
             if (_cfg.AutoInstallRuntimeUpdates) await HandleRuntimeAutoInstallAsync(announcePending: true);
-            else ShowInfo($"Runtime VODKA {_runtimeUpdate.Version} disponível. Ligue \"Instalar runtime VODKA sozinho\" em Configurações → Atualizações ou use o botão Atualizar runtime VODKA.");
+            else ShowInfo($"Runtime BRLauncher {_runtimeUpdate.Version} disponível. Ligue \"Instalar runtime BRLauncher sozinho\" em Configurações → Atualizações ou use o botão Atualizar runtime BRLauncher.");
         }
 
         if (_launcherUpdate != null)
@@ -491,7 +491,7 @@ public partial class MainWindow : Window
         }
         else if (_runtimeUpdate != null && GameRunner.IsRunning)
         {
-            ShowInfo($"Runtime VODKA {_runtimeUpdate.Version} será instalado automaticamente assim que o jogo fechar.");
+            ShowInfo($"Runtime BRLauncher {_runtimeUpdate.Version} será instalado automaticamente assim que o jogo fechar.");
         }
         UpdateHomeButtonsState();
     }
@@ -501,7 +501,7 @@ public partial class MainWindow : Window
     {
         if (_runtimeUpdating || _closingForUpdate)
         {
-            ShowInfo("A atualização do runtime VODKA está sendo aplicada. Aguarde alguns instantes.");
+            ShowInfo("A atualização do runtime BRLauncher está sendo aplicada. Aguarde alguns instantes.");
             return false;
         }
         if (GameRunner.IsRunning)
@@ -514,7 +514,7 @@ public partial class MainWindow : Window
         task.Report(8, "Salvando configurações atuais...");
         SaveConfigFromUi(silent: true);
 
-        // Junta a build (dados .rpf) com a pasta do executável (early_xmas): o runtime VODKA exige
+        // Junta a build (dados .rpf) com a pasta do executável (early_xmas): o runtime BRLauncher exige
         // game_scarlett_master.exe + .pad na mesma pasta dos dados do jogo.
         task.Report(24, "Unindo build + pasta do executável (early_xmas) e validando o jogo...");
         var assembly = await Task.Run(() => GameAssemblyService.EnsureReady(_cfg));
@@ -696,7 +696,7 @@ public partial class MainWindow : Window
                     : 35;
                 task.Report(pct, msg);
             });
-            var hw = await Task.Run(() => HardwareScanner.Scan(_cfg.VodkaRoot, progress));
+            var hw = await Task.Run(() => HardwareScanner.Scan(_cfg.RuntimeRoot, progress));
             task.Report(88, "Calculando o perfil e os ajustes ideais para este hardware...");
             var rec = HardwareAdvisor.Recommend(hw);
 
@@ -1018,7 +1018,7 @@ public partial class MainWindow : Window
         {
             GameDirBox.Text = _cfg.GameDir;
             ExecPackBox.Text = _cfg.ExecPackDir;
-            VodkaRootBox.Text = _cfg.VodkaRoot;
+            RuntimeRootBox.Text = _cfg.RuntimeRoot;
             DataDirBox.Text = _cfg.DataDir;
             CacheDirBox.Text = _cfg.CacheDir;
             ModsDirBox.Text = _cfg.ModsDir;
@@ -1533,7 +1533,7 @@ public partial class MainWindow : Window
     {
         _cfg.GameDir = GameDirBox.Text.Trim();
         _cfg.ExecPackDir = ExecPackBox.Text.Trim();
-        _cfg.VodkaRoot = VodkaRootBox.Text.Trim();
+        _cfg.RuntimeRoot = RuntimeRootBox.Text.Trim();
         _cfg.DataDir = DataDirBox.Text.Trim();
         _cfg.CacheDir = CacheDirBox.Text.Trim();
         _cfg.ModsDir = ModsDirBox.Text.Trim();
@@ -1560,7 +1560,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void DetectVodka_Click(object sender, RoutedEventArgs e)
+    private void DetectRuntime_Click(object sender, RoutedEventArgs e)
     {
         _cfg.AutoDetect(fillMissingOnly: false);
         _cfg.Save();
@@ -1640,14 +1640,14 @@ public partial class MainWindow : Window
     }
 
     // ============================================================
-    //  Atualizações automáticas (BRLauncher + runtime VODKA)
+    //  Atualizações automáticas (BRLauncher + runtime BRLauncher)
     // ============================================================
     private void RefreshVersionLabels()
     {
         var launcher = $"BRLauncher {UpdateService.AppVersion}";
-        var motor = SystemInfo.VodkaVersion(_cfg.VodkaRoot) ?? "?";
+        var motor = SystemInfo.RuntimeVersion(_cfg.RuntimeRoot) ?? "?";
         SideVersion.Text = $"{launcher} · Motor {motor}";
-        if (UpdatesVersionText != null) UpdatesVersionText.Text = $"{launcher} · Runtime VODKA instalado: {motor}";
+        if (UpdatesVersionText != null) UpdatesVersionText.Text = $"{launcher} · Runtime BRLauncher instalado: {motor}";
     }
 
     private void ApplyUpdateSchedule()
@@ -1730,7 +1730,7 @@ public partial class MainWindow : Window
         {
             var parts = new List<string>();
             if (_launcherUpdate != null) parts.Add($"BRLauncher {_launcherUpdate.Version}");
-            if (_runtimeUpdate != null) parts.Add($"runtime VODKA {_runtimeUpdate.Version}");
+            if (_runtimeUpdate != null) parts.Add($"runtime BRLauncher {_runtimeUpdate.Version}");
             var tail = running && _runtimeUpdate != null ? " — instala ao fechar o jogo" : "";
             HomeStatus.Text = "▲ Atualização: " + string.Join(" · ", parts) + tail;
             HomeStatus.Foreground = Warn;
@@ -1742,7 +1742,7 @@ public partial class MainWindow : Window
         }
         else
         {
-            HomeStatus.Text = $"BRLauncher {UpdateService.AppVersion} · runtime VODKA {SystemInfo.VodkaVersion(_cfg.VodkaRoot) ?? "?"} · pronto para jogar";
+            HomeStatus.Text = $"BRLauncher {UpdateService.AppVersion} · runtime BRLauncher {SystemInfo.RuntimeVersion(_cfg.RuntimeRoot) ?? "?"} · pronto para jogar";
             HomeStatus.Foreground = Muted;
         }
     }
@@ -1766,7 +1766,7 @@ public partial class MainWindow : Window
         }
         var parts = new List<string>();
         if (_launcherUpdate != null) parts.Add($"BRLauncher {_launcherUpdate.Version}");
-        if (_runtimeUpdate != null) parts.Add($"runtime VODKA {_runtimeUpdate.Version}");
+        if (_runtimeUpdate != null) parts.Add($"runtime BRLauncher {_runtimeUpdate.Version}");
         SetSideUpdate("▲ ATUALIZAÇÃO: " + string.Join(" · ", parts) + " — clique para abrir");
     }
 
@@ -1804,7 +1804,7 @@ public partial class MainWindow : Window
         await HandleRuntimeAutoInstallAsync(announcePending: true);
     }
 
-    /// <summary>Com "Instalar runtime VODKA sozinho" ligado, baixa/aplica a release nova (jogo fechado) ou fica pendente.</summary>
+    /// <summary>Com "Instalar runtime BRLauncher sozinho" ligado, baixa/aplica a release nova (jogo fechado) ou fica pendente.</summary>
     private async Task HandleRuntimeAutoInstallAsync(bool announcePending)
     {
         if (_runtimeUpdate == null || !_cfg.AutoInstallRuntimeUpdates) return;
@@ -1812,7 +1812,7 @@ public partial class MainWindow : Window
         {
             _runtimeAutoPending = true;
             if (announcePending)
-                UpdateStatus.Text += $"\nRuntime VODKA: feche o jogo para instalar {_runtimeUpdate.Version} automaticamente.";
+                UpdateStatus.Text += $"\nRuntime BRLauncher: feche o jogo para instalar {_runtimeUpdate.Version} automaticamente.";
             return;
         }
         await InstallRuntimeUpdateAsync(auto: true);
@@ -1830,7 +1830,7 @@ public partial class MainWindow : Window
     {
         if (_updateCheckRunning || _updatesBusy) return false;
         _updateCheckRunning = true;
-        if (manual) UpdateStatus.Text = "Verificando atualizações do BRLauncher e do runtime VODKA…";
+        if (manual) UpdateStatus.Text = "Verificando atualizações do BRLauncher e do runtime BRLauncher…";
         UpdateUpdateButtonsState();
         try
         {
@@ -1859,19 +1859,19 @@ public partial class MainWindow : Window
             else
                 lines.Add($"BRLauncher {UpdateService.AppVersion}: você está na versão mais recente.");
 
-            var motor = SystemInfo.VodkaVersion(_cfg.VodkaRoot) ?? "?";
+            var motor = SystemInfo.RuntimeVersion(_cfg.RuntimeRoot) ?? "?";
             if (rinfo != null)
-                lines.Add($"Runtime VODKA: nova versão {rinfo.Version} disponível (instalada {rinfo.CurrentVersion}).");
+                lines.Add($"Runtime BRLauncher: nova versão {rinfo.Version} disponível (instalada {rinfo.CurrentVersion}).");
             else if (!string.IsNullOrWhiteSpace(rerr))
-                lines.Add("Runtime VODKA: " + rerr);
+                lines.Add("Runtime BRLauncher: " + rerr);
             else
-                lines.Add($"Runtime VODKA: {motor} é a versão mais recente.");
+                lines.Add($"Runtime BRLauncher: {motor} é a versão mais recente.");
             lines.Add($"Última verificação: {DateTime.Now:HH:mm:ss}");
             UpdateStatus.Text = string.Join("\n", lines);
 
             var notes = new List<string>();
             if (linfo != null && !string.IsNullOrWhiteSpace(linfo.Notes)) notes.Add($"BRLauncher {linfo.Version}:\n{linfo.Notes.Trim()}");
-            if (rinfo != null && !string.IsNullOrWhiteSpace(rinfo.Notes)) notes.Add($"Runtime VODKA {rinfo.Version}:\n{Shorten(rinfo.Notes.Trim(), 700)}");
+            if (rinfo != null && !string.IsNullOrWhiteSpace(rinfo.Notes)) notes.Add($"Runtime BRLauncher {rinfo.Version}:\n{Shorten(rinfo.Notes.Trim(), 700)}");
             UpdateNotes.Text = string.Join("\n\n", notes);
             UpdateNotes.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             return true;
@@ -1961,7 +1961,7 @@ public partial class MainWindow : Window
         if (GameRunner.IsRunning)
         {
             if (auto) _runtimeAutoPending = true;
-            UpdateStatus.Text = "Feche o jogo antes de atualizar o runtime VODKA.";
+            UpdateStatus.Text = "Feche o jogo antes de atualizar o runtime BRLauncher.";
             return;
         }
         var info = _runtimeUpdate;
@@ -1970,10 +1970,10 @@ public partial class MainWindow : Window
         _runtimeAutoPending = false;
         UpdateProgress.Value = 0;
         UpdateProgress.Visibility = Visibility.Visible;
-        UpdateStatus.Text = $"Baixando e aplicando runtime VODKA {info.Version}…";
-        SetSideUpdate($"Baixando runtime VODKA {info.Version}…");
+        UpdateStatus.Text = $"Baixando e aplicando runtime BRLauncher {info.Version}…";
+        SetSideUpdate($"Baixando runtime BRLauncher {info.Version}…");
         UpdateUpdateButtonsState();
-        var task = TaskCenter.Begin(auto ? "Atualizar runtime VODKA (automático)" : "Atualizar runtime VODKA", "UPDATE");
+        var task = TaskCenter.Begin(auto ? "Atualizar runtime BRLauncher (automático)" : "Atualizar runtime BRLauncher", "UPDATE");
         try
         {
             var progress = new Progress<UpdateProgress>(p =>
@@ -1989,14 +1989,14 @@ public partial class MainWindow : Window
             _runtimesVerified = false;
             RefreshVersionLabels();
             RefreshHero();
-            task.Complete($"Runtime VODKA {info.Version} instalado. Backup em Backups\\VODKA-…; mods preservados e BRLauncherGame.exe sincronizado.");
-            UpdateStatus.Text = $"Runtime VODKA atualizado para {info.Version}. Backup em Backups\\VODKA-…; mods e BRLauncherGame.exe preservados.";
+            task.Complete($"Runtime BRLauncher {info.Version} instalado. Backup em Backups\\Runtime-…; mods preservados e BRLauncherGame.exe sincronizado.");
+            UpdateStatus.Text = $"Runtime BRLauncher atualizado para {info.Version}. Backup em Backups\\Runtime-…; mods e BRLauncherGame.exe preservados.";
             UpdateService.Log($"runtime {info.Version} instalado via UI (auto={auto}).");
         }
         catch (Exception ex)
         {
-            task.Fail("Falha ao atualizar o runtime VODKA: " + ex.Message);
-            UpdateStatus.Text = "Falha ao atualizar o runtime VODKA: " + ex.Message;
+            task.Fail("Falha ao atualizar o runtime BRLauncher: " + ex.Message);
+            UpdateStatus.Text = "Falha ao atualizar o runtime BRLauncher: " + ex.Message;
             UpdateService.Log("erro runtime: " + ex.Message);
         }
         finally
@@ -2094,15 +2094,15 @@ public partial class MainWindow : Window
         ChkHagsDot.Fill = hags == true ? Good : hags == false ? Warn : Muted;
         ChkHagsText.Text = hags == true ? "ativo" : hags == false ? "desativado" : "—";
 
-        // ---------- VODKA / NR ----------
-        var hasNr = SystemInfo.NeuralModelInstalled(_cfg.VodkaRoot);
+        // ---------- Runtime / NR ----------
+        var hasNr = SystemInfo.NeuralModelInstalled(_cfg.RuntimeRoot);
         ChkNrDot.Fill = hasNr ? Good : Bad;
         ChkNrText.Text = hasNr ? "instalado" : "ausente";
 
-        var hasVodka = !string.IsNullOrWhiteSpace(_cfg.VodkaRoot) &&
-                       File.Exists(Path.Combine(_cfg.VodkaRoot, "vodka.exe"));
-        ChkVodkaDot.Fill = hasVodka ? Good : Bad;
-        ChkVodkaText.Text = hasVodka ? (SystemInfo.VodkaVersion(_cfg.VodkaRoot) ?? "ok") : "não encontrado";
+        var runtimeExe = GameRunner.LaunchExe(_cfg);
+        var hasRuntime = runtimeExe != null && File.Exists(runtimeExe);
+        ChkRuntimeDot.Fill = hasRuntime ? Good : Bad;
+        ChkRuntimeText.Text = hasRuntime ? (SystemInfo.RuntimeVersion(_cfg.RuntimeRoot) ?? "ok") : "não encontrado";
 
         // ---------- Jogo ----------
         var running = GameRunner.IsRunning;
@@ -2113,7 +2113,7 @@ public partial class MainWindow : Window
         ChkGameText.Text = gameExe != null ? "ok" : "não encontrado";
 
         // resumo das verificações (6 itens)
-        var okCount = (gpu != null ? 1 : 0) + (hasNr ? 1 : 0) + (hasVodka ? 1 : 0) +
+        var okCount = (gpu != null ? 1 : 0) + (hasNr ? 1 : 0) + (hasRuntime ? 1 : 0) +
                       (gameExe != null ? 1 : 0) + (pagefileOk ? 1 : 0) + (hags == true ? 1 : 0);
         ChecksSummary.Text = $"{okCount} de 6 OK";
         ChecksBar.Value = okCount;
@@ -2374,7 +2374,7 @@ public partial class MainWindow : Window
     {
         if (_runtimesBusy) return;
         _runtimesBusy = true;
-        var task = TaskCenter.Begin("Verificar runtimes do VODKA", "RUNTIMES");
+        var task = TaskCenter.Begin("Verificar runtimes do BRLauncher", "RUNTIMES");
         task.Report(2, "Preparando verificação dos componentes...");
         RuntimesVerifyButton.IsEnabled = false;
         RuntimesStatus.Text = "Verificando SHA-256 dos arquivos (alguns segundos)…";
@@ -2389,11 +2389,11 @@ public partial class MainWindow : Window
                 var pct = 5 + 90.0 * Math.Clamp(done / (double)total, 0, 1);
                 task.Report(pct, $"Conferindo SHA-256: {comp?.Label ?? id} ({Math.Min(done, total)}/{total})");
             });
-            var st = await RuntimesService.VerifyAllAsync(_cfg.VodkaRoot, progress);
+            var st = await RuntimesService.VerifyAllAsync(_cfg.RuntimeRoot, progress);
             RenderRuntimes(st);
             _runtimesVerified = true;
             int ok = st.Count(x => x.State == RuntimeState.Ok);
-            var nr = SystemInfo.NeuralModelInstalled(_cfg.VodkaRoot) ? "instalado" : "ausente";
+            var nr = SystemInfo.NeuralModelInstalled(_cfg.RuntimeRoot) ? "instalado" : "ausente";
             task.Complete($"{ok} de {st.Count} componentes OK · assinaturas SHA-256 conferidas · modelo NR: {nr}");
         }
         catch (Exception ex)
@@ -2471,7 +2471,7 @@ public partial class MainWindow : Window
         }
 
         int ok = states.Count(x => x.State == RuntimeState.Ok);
-        var nr = SystemInfo.NeuralModelInstalled(_cfg.VodkaRoot) ? "instalado" : "ausente";
+        var nr = SystemInfo.NeuralModelInstalled(_cfg.RuntimeRoot) ? "instalado" : "ausente";
         RuntimesStatus.Text = $"{ok} de {states.Count} componentes verificados · modelo NR: {nr}";
         RuntimesStatus.Foreground = ok == states.Count ? Good : Warn;
     }
@@ -2498,7 +2498,7 @@ public partial class MainWindow : Window
         foreach (var kv in _runtimeChecks)
         {
             var status = RuntimesService.Components.First(x => x.Id == kv.Key);
-            var isOk = RuntimesService.VerifyOne(_cfg.VodkaRoot, status).State == RuntimeState.Ok;
+            var isOk = RuntimesService.VerifyOne(_cfg.RuntimeRoot, status).State == RuntimeState.Ok;
             kv.Value.IsChecked = !isOk;
         }
     }
@@ -2557,14 +2557,14 @@ public partial class MainWindow : Window
         }
         try
         {
-            if (string.IsNullOrWhiteSpace(_cfg.VodkaRoot) || !Directory.Exists(_cfg.VodkaRoot))
+            if (string.IsNullOrWhiteSpace(_cfg.RuntimeRoot) || !Directory.Exists(_cfg.RuntimeRoot))
             {
                 task.Fail("Pasta do motor não configurada ou não encontrada.");
                 ShowInfo("Configure a pasta do motor em Configurações.");
                 return;
             }
 
-            var proc = RuntimesService.StartInstall(_cfg.VodkaRoot, idList);
+            var proc = RuntimesService.StartInstall(_cfg.RuntimeRoot, idList);
             var sb = new System.Text.StringBuilder();
             proc.OutputDataReceived += (_, ev) => { if (ev.Data != null) { AppendRuntimeLog(sb, ev.Data); Observe(ev.Data); } };
             proc.ErrorDataReceived += (_, ev) => { if (ev.Data != null) { AppendRuntimeLog(sb, ev.Data); Observe(ev.Data); } };
@@ -2610,7 +2610,7 @@ public partial class MainWindow : Window
 
     private void RuntimesOpen_Click(object sender, RoutedEventArgs e)
     {
-        var dir = _cfg.VodkaRoot;
+        var dir = _cfg.RuntimeRoot;
         if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
         {
             ShowInfo("Pasta do motor não encontrada.");
@@ -2862,7 +2862,7 @@ public partial class MainWindow : Window
             return;
         }
         _modsLibraryBusy = true;
-        var task = TaskCenter.Begin("Importar mods do VODKA para Mods\\", "MODS");
+        var task = TaskCenter.Begin("Importar mods do runtime para Mods\\", "MODS");
         task.Report(1, "Copiando fontes e mods prontos do runtime (somente leitura)...");
         try
         {
@@ -2971,7 +2971,7 @@ public partial class MainWindow : Window
     private void ResetAdvanced_Click(object sender, RoutedEventArgs e)
     {
         var task = TaskCenter.Begin("Restaurar opções avançadas padrão", "AVANÇADO");
-        task.Report(35, "Gravando valores padrão do VODKA em config.json...");
+        task.Report(35, "Gravando valores padrão do runtime em config.json...");
         var d = new LauncherConfig();
         _cfg.DlssPreset = d.DlssPreset; _cfg.DlssInt8 = d.DlssInt8; _cfg.MipBias = null;
         _cfg.SubrenderWorkers = 0; _cfg.LazyPipelines = false; _cfg.UseMfgUnlocker = true;

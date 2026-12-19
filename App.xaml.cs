@@ -9,7 +9,7 @@ public partial class App : Application
     {
         var args = e.Args;
 
-        // BRLauncher.exe --profile "PC Fraco"  -> aplica o perfil no settings.ini do VODKA e sai
+        // BRLauncher.exe --profile "PC Fraco"  -> aplica o perfil no settings.ini do runtime do BRLauncher e sai
         var i = Array.IndexOf(args, "--profile");
         if (i >= 0 && i + 1 < args.Length)
         {

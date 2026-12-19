@@ -50,9 +50,9 @@ public static class SettingsService
 
     /// <summary>
     /// Chaves extras (fora dos combos da aba Gráficos) que o perfil PC Fraco leva ao mínimo.
-    /// Valores conferidos com a tabela oficial de settings do VODKA 0.7.6 (crates/larp-game/settings.rs).
+    /// Valores conferidos com a tabela oficial de settings do runtime upstream 0.7.6 (crates/larp-game/settings.rs; GPL-3.0-or-later).
     /// Atenção: tex_lod_scale_lod/slod1..4 têm MÍNIMOS maiores (0.5, 1, 2, 4, 8); valores menores quebravam as texturas distantes.
-    /// Nos demais perfis essas chaves voltam ao padrão do VODKA (a linha é removida do settings.ini).
+    /// Nos demais perfis essas chaves voltam ao padrão do runtime (a linha é removida do settings.ini).
     /// </summary>
     private static readonly (string Section, string Key, string Low)[] WeakExtras =
     {
@@ -153,9 +153,7 @@ public static class SettingsService
             return preferred;
         }
 
-        return Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "app.skuza.vodka", "data", "7952987A", "settings.ini");
+        return Path.Combine(AppPaths.RoamingDir, "data", "7952987A", "settings.ini");
     }
 
     public static GameSettings Load(string path)
@@ -283,8 +281,8 @@ public static class SettingsService
         {
             $"; BRLauncher — perfil {p.Title} ({p.Hint})",
             "; Gerado automaticamente pelo BRLauncher (recriado a cada abertura).",
-            "; Para usar sem o launcher, copie este arquivo sobre o settings.ini do VODKA:",
-            ";   %APPDATA%\\app.skuza.vodka\\data\\7952987A\\settings.ini",
+            "; Para usar sem o launcher, copie este arquivo sobre o settings.ini do runtime do BRLauncher:",
+            ";   %APPDATA%\\BRLauncher\\data\\7952987A\\settings.ini",
         };
         if (p.Tag == WeakProfile)
         {
@@ -378,7 +376,7 @@ public static class SettingsService
             case HardcoreProfile:
                 // Modo extremo: resolução 1280×720 no launcher + DLSS Desempenho, tudo no mínimo.
                 // Correção de texturas bugadas: texturas 1 nível abaixo (igual ao PC Fraco / preset
-                // Performance do VODKA) e DLSS Desempenho (640×360); "2 levels down" + Ultra Desempenho
+                // Performance do runtime) e DLSS Desempenho (640×360); "2 levels down" + Ultra Desempenho
                 // (427×240) deixavam as texturas borradas/piscando.
                 s.Upscaler = "dlss";
                 s.UpscalerMode = "performance";
@@ -404,7 +402,7 @@ public static class SettingsService
 
             case WeakProfile:
                 // Mínimo possível de efeitos: NR/RR/RT/HDR/heat haze/frame warp desligados,
-                // DLSS Performance + FG 2x, texturas 1 nível abaixo (como o preset Performance do VODKA) e tudo em low/off.
+                // DLSS Performance + FG 2x, texturas 1 nível abaixo (como o preset Performance do runtime) e tudo em low/off.
                 s.Upscaler = "dlss";
                 s.UpscalerMode = "performance";
                 s.FrameGenerator = "dlss";

@@ -66,7 +66,7 @@ public sealed class CompiledModInfo
 ///   Compilados\  resultado do build (ex.: Kerosene\Kerosene.asi + Kerosene\Kerosene\... + build-info.json)
 ///   Pacotes\     .zip prontos (mod compilado + mods prontos) e SHA256SUMS.txt
 ///
-/// O runtime VODKA é apenas LIDO (Runtime\VODKA\mods) na importação: nada é instalado,
+/// O runtime do BRLauncher é apenas LIDO (Runtime\BRLauncher\mods) na importação: nada é instalado,
 /// movido ou sobrescrito lá. WheelBridge.ini nunca é sobrescrito na biblioteca (se já existir,
 /// é preservado). Versões anteriores de arquivos substituídos vão para Backups\Mods_&lt;datahora&gt;\.
 /// Mods com build.bat (ex.: Kerosene) são compilados em área temporária com MSVC/Visual Studio
@@ -103,14 +103,14 @@ public static class ModsLibraryService
 
         Esta pasta é a biblioteca de mods do BRLauncher. Ela fica ao lado do
         BRLauncher.exe (dentro de ...\BRLauncher\Mods) e NÃO altera o runtime
-        VODKA: Runtime\VODKA, vodka.exe, BRLauncherGame.exe e WheelBridge.ini
+        BRLauncher: Runtime\BRLauncher, BRLauncherGame.exe e WheelBridge.ini
         continuam exatamente como estavam.
 
         ESTRUTURA
           Fontes\      Código-fonte dos mods (ex.: Kerosene-main). O BRLauncher copia
                        as fontes do runtime e compila as que têm build.bat (MSVC /
                        Visual Studio Build Tools) numa área temporária.
-          Prontos\     Mods prontos copiados de Runtime\VODKA\mods (somente leitura):
+          Prontos\     Mods prontos copiados de Runtime\BRLauncher\mods (somente leitura):
                        .asi/.dll, pastas de dados e documentação. Logs, .off/.disabled
                        e pastas de staging de update (*UpdateStaging_*) não são
                        copiados; WheelBridge.ini nunca é sobrescrito (se já existir em
@@ -128,7 +128,7 @@ public static class ModsLibraryService
         COMO USAR NO BRLAUNCHER
           Página Mods → "Compilar mods e gerar zips": importa fontes/prontos do
           runtime, compila quem tem fonte (build.bat) e gera/atualiza os pacotes.
-          "Importar mods do VODKA": só copia fontes/prontos para cá.
+          "Importar mods do runtime": só copia fontes/prontos para cá.
           "Abrir pasta Mods": abre esta pasta no Explorer.
           Linha de comando: BRLauncher.exe --compilemods
           (log em Dados\mods-library.log; código de saída 0 = OK).
@@ -136,7 +136,7 @@ public static class ModsLibraryService
         INSTALAR O MOD COMPILADO NO JOGO (MANUAL)
           O BRLauncher não instala nada no runtime sozinho. Para usar o Kerosene
           compilado: feche o jogo e copie Kerosene.asi e a pasta Kerosene\ de
-          Pacotes\Kerosene-<versão>.zip para Runtime\VODKA\mods (ao lado de
+          Pacotes\Kerosene-<versão>.zip para Runtime\BRLauncher\mods (ao lado de
           ViceHook.dll), guardando antes as versões antigas.
         """;
 
@@ -209,7 +209,7 @@ public static class ModsLibraryService
     }
 
     // ------------------------------------------------------------------
-    //  Importação (somente leitura do runtime VODKA)
+    //  Importação (somente leitura do runtime do BRLauncher)
     // ------------------------------------------------------------------
 
     private enum CopyState { Copied, Identical, Preserved }
@@ -226,7 +226,7 @@ public static class ModsLibraryService
         }
     }
 
-    /// <summary>Copia fontes e mods prontos de Runtime\VODKA\mods para a biblioteca Mods\ (o runtime não é alterado).</summary>
+    /// <summary>Copia fontes e mods prontos de Runtime\BRLauncher\mods para a biblioteca Mods\ (o runtime não é alterado).</summary>
     public static ModsLibraryResult Import(LauncherConfig cfg, Action<string, double>? report = null)
     {
         var started = DateTime.Now;
@@ -247,7 +247,7 @@ public static class ModsLibraryService
             var runtime = ModsService.MainFolder(cfg);
             if (runtime == null || !Directory.Exists(runtime))
             {
-                problems.Add("pasta de mods do runtime não encontrada (verifique a pasta do VODKA em Configurações).");
+                problems.Add("pasta de mods do runtime não encontrada (verifique a pasta do runtime em Configurações).");
                 Say("Pasta de mods do runtime não encontrada.", 50);
             }
             else
@@ -412,7 +412,7 @@ public static class ModsLibraryService
     /// <summary>
     /// Fluxo completo da biblioteca: importa fontes/prontos do runtime (leitura), compila cada
     /// fonte com build.bat (MSVC) em área temporária, guarda o resultado em Compilados\, gera os
-    /// .zip em Pacotes\ e grava o manifesto + SHA256SUMS.txt. Não instala nada no runtime VODKA.
+    /// .zip em Pacotes\ e grava o manifesto + SHA256SUMS.txt. Não instala nada no runtime do BRLauncher.
     /// </summary>
     public static ModsLibraryResult BuildAll(LauncherConfig cfg, Action<string, double>? report = null)
     {
@@ -433,17 +433,17 @@ public static class ModsLibraryService
             EnsureStructure();
             var backupRoot = Path.Combine(AppPaths.BackupsDir, $"Mods_{started:yyyyMMdd-HHmmss}");
 
-            // 1) Importa fontes + prontos (somente leitura do runtime VODKA)
+            // 1) Importa fontes + prontos (somente leitura do runtime do BRLauncher)
             var stats = new ImportStats();
             var runtime = ModsService.MainFolder(cfg);
             if (runtime == null || !Directory.Exists(runtime))
             {
-                problems.Add("pasta de mods do runtime não encontrada (verifique a pasta do VODKA em Configurações).");
+                problems.Add("pasta de mods do runtime não encontrada (verifique a pasta do runtime em Configurações).");
                 Say("Pasta de mods do runtime não encontrada.", 6);
             }
             else
             {
-                Say("Importando fontes e mods prontos de Runtime\\VODKA\\mods (o runtime não é alterado)...", 6);
+                Say("Importando fontes e mods prontos de Runtime\\BRLauncher\\mods (o runtime não é alterado)...", 6);
                 ImportCore(runtime, stats, backupRoot, (msg, pct) => Say(msg, 6 + pct * 0.18));
                 foreach (var e in stats.Errors) problems.Add(e);
                 Say($"Importação: {stats.Copied} copiado(s), {stats.Identical} idêntico(s), {stats.Preserved} preservado(s).", 26);
@@ -662,10 +662,10 @@ public static class ModsLibraryService
             leia.AppendLine("  1. Feche o jogo e o BRLauncher.");
             leia.AppendLine($"  2. Copie {info.Artifact}" + (!string.IsNullOrEmpty(info.DataFolder) ? $" e a pasta {info.DataFolder}\\" : "") +
                             " para a pasta mods do runtime");
-            leia.AppendLine("     (ex.: ...\\Runtime\\VODKA\\mods, ao lado de ViceHook.dll), guardando antes as versões antigas.");
+            leia.AppendLine("     (ex.: ...\\Runtime\\BRLauncher\\mods, ao lado de ViceHook.dll), guardando antes as versões antigas.");
             leia.AppendLine("  3. Abra o BRLauncher e jogue normalmente.");
             leia.AppendLine();
-            leia.AppendLine("O BRLauncher NÃO instala este pacote sozinho no runtime VODKA.");
+            leia.AppendLine("O BRLauncher NÃO instala este pacote sozinho no runtime do BRLauncher.");
             File.WriteAllText(Path.Combine(staging, "LEIA.txt"), leia.ToString(), new UTF8Encoding(false));
 
             void AddLicense(string srcRel, string dstName)

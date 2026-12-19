@@ -7,16 +7,16 @@ namespace Gta6Launcher.Services;
 /// <summary>
 /// Ajustes de compatibilidade que o BRLauncher aplica antes de abrir o jogo (com o jogo fechado):
 ///
-/// 1) Câmera 1ª pessoa: o runtime VODKA tem um toggle próprio em F7 ([picture] first_person /
+/// 1) Câmera 1ª pessoa: o runtime tem um toggle próprio em F7 ([picture] first_person /
 ///    LARP_FIRST_PERSON) e o Kerosene tem o dele (visão nativa do jogo, F12). As duas mexem na
-///    MESMA câmera — a doc do Kerosene (KNOWN-LIMITS.md) avisa: "use one of the two: while Vodka's
-///    is on, this one can't turn it off". Com o override do VODKA ativo a volta para a 3ª pessoa
-///    falha. Aqui o override do VODKA fica desligado (first_person=off + LARP_FIRST_PERSON=off) e
+///    MESMA câmera — a doc do Kerosene (KNOWN-LIMITS.md) avisa: "use one of the two: while the runtime's
+///    is on, this one can't turn it off". Com o override do runtime ativo a volta para a 3ª pessoa
+///    falha. Aqui o override do runtime fica desligado (first_person=off + LARP_FIRST_PERSON=off) e
 ///    só o Kerosene controla a câmera, com tecla explícita e valendo também em veículos.
 ///
-/// 2) Menu do Kerosene: menu_key=F4 (o VODKA reserva F5–F10; F7 era o toggle de 1ª pessoa).
+/// 2) Menu do Kerosene: menu_key=F4 (o runtime reserva F5–F10; F7 era o toggle de 1ª pessoa).
 ///
-/// Nunca toca em WheelBridge.ini nem em vodka.exe. Antes de mudar qualquer arquivo, guarda uma
+/// Nunca toca em WheelBridge.ini nem em BRLauncherGame.exe. Antes de mudar qualquer arquivo, guarda uma
 /// cópia em Backups\. Arquivos ausentes (mod não instalado) são ignorados.
 /// </summary>
 public static class RuntimeTweaksService
@@ -63,13 +63,13 @@ public static class RuntimeTweaksService
         if (backup) SettingsService.Backup(path);
         ini.Set("picture", "first_person", "off");
         ini.Save();
-        UpdateService.Log($"tweaks: {Path.GetFileName(Path.GetDirectoryName(path))}\\settings.ini first_person=off (override de 1ª pessoa do VODKA desligado; quem controla é o Kerosene {KeroseneFirstPersonKey}).");
+        UpdateService.Log($"tweaks: {Path.GetFileName(Path.GetDirectoryName(path))}\\settings.ini first_person=off (override de 1ª pessoa do runtime desligado; quem controla é o Kerosene {KeroseneFirstPersonKey}).");
     }
 
     private static void ApplyKeroseneSettings(LauncherConfig cfg)
     {
-        if (string.IsNullOrWhiteSpace(cfg.VodkaRoot)) return;
-        var path = Path.Combine(cfg.VodkaRoot, "mods", "Kerosene", "settings.ini");
+        if (string.IsNullOrWhiteSpace(cfg.RuntimeRoot)) return;
+        var path = Path.Combine(cfg.RuntimeRoot, "mods", "Kerosene", "settings.ini");
         if (!File.Exists(path)) return;
 
         string[] lines;
@@ -146,7 +146,7 @@ public static class RuntimeTweaksService
                 issues.Add($"settings.ini first_person={fp ?? "?"} (esperado off)");
         }
 
-        var kpath = string.IsNullOrWhiteSpace(cfg.VodkaRoot) ? null : Path.Combine(cfg.VodkaRoot, "mods", "Kerosene", "settings.ini");
+        var kpath = string.IsNullOrWhiteSpace(cfg.RuntimeRoot) ? null : Path.Combine(cfg.RuntimeRoot, "mods", "Kerosene", "settings.ini");
         if (kpath == null || !File.Exists(kpath)) issues.Add("Kerosene settings.ini ausente");
         else
         {
@@ -157,6 +157,6 @@ public static class RuntimeTweaksService
         }
 
         if (issues.Count > 0) return (false, string.Join("; ", issues));
-        return (true, $"VODKA first_person=off + LARP_FIRST_PERSON=off · Kerosene menu_key={KeroseneMenuKey}, first_person_key={KeroseneFirstPersonKey}, first_person_vehicles=1");
+        return (true, $"runtime first_person=off + LARP_FIRST_PERSON=off · Kerosene menu_key={KeroseneMenuKey}, first_person_key={KeroseneFirstPersonKey}, first_person_vehicles=1");
     }
 }

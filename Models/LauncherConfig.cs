@@ -10,7 +10,25 @@ public sealed class LauncherConfig
     public string GameDir { get; set; } = "";
     /// <summary>Pasta do pacote de executável (ex.: early_xmas) sobreposto à build antes de jogar; vazio = detectar sozinho perto da build.</summary>
     public string ExecPackDir { get; set; } = "";
-    public string VodkaRoot { get; set; } = "";
+    /// <summary>Pasta do runtime do BRLauncher (ex.: ...\BRLauncher\Runtime\BRLauncher, com BRLauncherGame.exe).</summary>
+    public string RuntimeRoot { get; set; } = "";
+
+    /// <summary>Compatibilidade: configs antigas guardavam a pasta do runtime na chave "VodkaRoot". Só é lida, nunca gravada.</summary>
+    [JsonInclude]
+    [JsonPropertyName("VodkaRoot")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    private string? LegacyRuntimeRoot
+    {
+        get => null;
+        set
+        {
+            if (!string.IsNullOrWhiteSpace(value) && string.IsNullOrWhiteSpace(RuntimeRoot))
+                RuntimeRoot = value;
+            if (!string.IsNullOrWhiteSpace(value)) _legacyRuntimeRootPresent = true;
+        }
+    }
+    private bool _legacyRuntimeRootPresent;
+
     public string DataDir { get; set; } = "";
     public string CacheDir { get; set; } = "";
     public string ModsDir { get; set; } = "";
@@ -29,8 +47,8 @@ public sealed class LauncherConfig
 
     // ------------------------------------------------------------------
     //  Opções avançadas de lançamento (página "Avançado").
-    //  Mesmo mapeamento de variáveis de ambiente/argumentos do launcher
-    //  oficial do VODKA (GPL-3.0, skuza-oss/vodka), conferido no código-fonte.
+    //  Mesmo mapeamento de variáveis de ambiente/argumentos do runtime (GPL-3.0-or-later,
+    //  créditos no README.md), conferido no código-fonte.
     // ------------------------------------------------------------------
     public string DlssPreset { get; set; } = "default";     // default | M L K J E D C B A
     public string DlssInt8 { get; set; } = "off";           // off | auto-precision | auto-performance | m-int8 | m-perf | l-int8 | l-perf
@@ -63,7 +81,7 @@ public sealed class LauncherConfig
     public string UpdateFeed { get; set; } = "";
     /// <summary>Verifica atualizações do BRLauncher e do runtime ao abrir e a cada 6 horas.</summary>
     public bool AutoCheckUpdates { get; set; } = true;
-    /// <summary>Baixa e aplica sozinho atualizações do runtime VODKA (com o jogo fechado, com backup e SHA-256).</summary>
+    /// <summary>Baixa e aplica sozinho atualizações do runtime do BRLauncher (com o jogo fechado, com backup e SHA-256).</summary>
     public bool AutoInstallRuntimeUpdates { get; set; } = true;
     /// <summary>Ao abrir o launcher, baixa e aplica sozinho uma nova versão do BRLauncher (fecha e reabre).</summary>
     public bool AutoInstallLauncherUpdates { get; set; } = true;
@@ -114,9 +132,13 @@ public sealed class LauncherConfig
                 if (loaded != null)
                 {
                     loaded.Sanitize();
-                    var bundledRuntime = Path.Combine(AppContext.BaseDirectory, "Runtime", "VODKA", "vodka.exe");
-                    if (File.Exists(bundledRuntime)) loaded.VodkaRoot = Path.GetDirectoryName(bundledRuntime)!;
-                    if (string.IsNullOrWhiteSpace(loaded.VodkaRoot) || string.IsNullOrWhiteSpace(loaded.DataDir))
+                    var changed = loaded.UpgradeLegacyPaths();
+                    if (changed || loaded._legacyRuntimeRootPresent)
+                        loaded.Save();
+                    var bundledRuntime = Path.Combine(AppPaths.RuntimeDir, "BRLauncherGame.exe");
+                    if (File.Exists(bundledRuntime)) loaded.RuntimeRoot = AppPaths.RuntimeDir;
+                    if (string.IsNullOrWhiteSpace(loaded.RuntimeRoot) || string.IsNullOrWhiteSpace(loaded.DataDir) ||
+                        string.IsNullOrWhiteSpace(loaded.CacheDir))
                         loaded.AutoDetect(fillMissingOnly: true);
                     return loaded;
                 }
@@ -125,8 +147,91 @@ public sealed class LauncherConfig
         catch { /* config corrompida: recria */ }
 
         var cfg = new LauncherConfig();
+        cfg.UpgradeLegacyPaths();
         cfg.AutoDetect();
         return cfg;
+    }
+
+    /// <summary>
+    /// Converte caminhos da instalação antiga (Runtime\VODKA, %APPDATA%\app.skuza.vodka) para o
+    /// layout próprio do BRLauncher. Devolve true se algum caminho mudou (para regravar o config).
+    /// </summary>
+    private bool UpgradeLegacyPaths()
+    {
+        // 1) %APPDATA%\app.skuza.vodka -> %APPDATA%\BRLauncher (rename instantâneo no mesmo volume)
+        LegacyMigrationService.EnsureAppData();
+        // 2) Runtime\VODKA ao lado do exe -> Runtime\BRLauncher
+        LegacyMigrationService.EnsureBundledRuntime();
+        // 2b) %LOCALAPPDATA%\VODKA -> %LOCALAPPDATA%\BRLauncherRuntime (instalação local antiga)
+        LegacyMigrationService.EnsureLocalRuntime();
+        // 2c) nomes antigos em Backups\, Mods\ e Dados\Updates\ (backups, zip em cache etc.)
+        LegacyMigrationService.EnsureNeutralDataNames();
+
+        var changed = false;
+
+        // 3) Pasta do runtime configurada (inclusive caminho personalizado ...\Runtime\VODKA)
+        if (!string.IsNullOrWhiteSpace(RuntimeRoot))
+        {
+            var migrated = LegacyMigrationService.TryMigrateRuntime(RuntimeRoot);
+            if (!string.IsNullOrWhiteSpace(migrated) && !migrated.Equals(RuntimeRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                RuntimeRoot = migrated;
+                changed = true;
+            }
+            else if (!Directory.Exists(RuntimeRoot) && File.Exists(Path.Combine(AppPaths.RuntimeDir, "BRLauncherGame.exe")))
+            {
+                // pasta não existe mais (foi renomeada junto com a instalação)
+                RuntimeRoot = AppPaths.RuntimeDir;
+                changed = true;
+            }
+        }
+        else if (File.Exists(Path.Combine(AppPaths.RuntimeDir, "BRLauncherGame.exe")))
+        {
+            RuntimeRoot = AppPaths.RuntimeDir;
+            changed = true;
+        }
+
+        if (!string.IsNullOrWhiteSpace(RuntimeRoot))
+        {
+            var defaultMods = Path.Combine(RuntimeRoot, "mods");
+            if (string.IsNullOrWhiteSpace(ModsDir) ||
+                (!Directory.Exists(ModsDir) && Directory.Exists(defaultMods)))
+            {
+                if (!defaultMods.Equals(ModsDir, StringComparison.OrdinalIgnoreCase))
+                {
+                    ModsDir = defaultMods;
+                    changed = true;
+                }
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(ModsDir))
+        {
+            var mods = ModsDir;
+            if (LegacyMigrationService.TryMapRuntimePath(ref mods) &&
+                !mods.Equals(ModsDir, StringComparison.OrdinalIgnoreCase))
+            {
+                ModsDir = mods;
+                changed = true;
+            }
+        }
+
+        // 4) Dados e cache em %APPDATA%\app.skuza.vodka -> %APPDATA%\BRLauncher
+        var dataDir = DataDir;
+        if (LegacyMigrationService.TryMapAppDataPath(ref dataDir) &&
+            !dataDir.Equals(DataDir, StringComparison.OrdinalIgnoreCase))
+        {
+            DataDir = dataDir;
+            changed = true;
+        }
+        var cacheDir = CacheDir;
+        if (LegacyMigrationService.TryMapAppDataPath(ref cacheDir) &&
+            !cacheDir.Equals(CacheDir, StringComparison.OrdinalIgnoreCase))
+        {
+            CacheDir = cacheDir;
+            changed = true;
+        }
+
+        return changed;
     }
 
     /// <summary>Move a config antiga (%LOCALAPPDATA%\BRLauncher\config.json) para Dados\config.json.</summary>
@@ -158,30 +263,31 @@ public sealed class LauncherConfig
     }
 
     /// <summary>
-    /// Detecta sozinho as pastas do VODKA e o executável do jogo.
-    /// O launcher tem configuração própria (config.json); o VODKA é só o motor que roda o jogo.
+    /// Detecta sozinho a pasta do runtime do BRLauncher e o executável do jogo.
+    /// O launcher tem configuração própria (config.json); o runtime é o motor que roda o jogo.
     /// </summary>
     public void AutoDetect(bool fillMissingOnly = false)
     {
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
 
-        // 1) Pasta do runtime: procura ao lado do launcher e no local padrão do VODKA.
-        if (!fillMissingOnly || string.IsNullOrWhiteSpace(VodkaRoot))
+        // 1) Pasta do runtime: ao lado do launcher e no local padrão do runtime do BRLauncher.
+        if (!fillMissingOnly || string.IsNullOrWhiteSpace(RuntimeRoot))
         {
             var candidates = new[]
             {
-                Path.Combine(AppContext.BaseDirectory, "Runtime", "VODKA"),
-                Path.Combine(AppContext.BaseDirectory, "VODKA"),
-                Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "VODKA")),
-                Path.Combine(local, "VODKA")
+                AppPaths.RuntimeDir,
+                Path.Combine(AppContext.BaseDirectory, "BRLauncherRuntime"),
+                Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "BRLauncherRuntime")),
+                Path.Combine(local, LegacyMigrationService.LocalRuntimeDirName)
             };
 
             foreach (var dir in candidates)
             {
-                if (Directory.Exists(dir) && File.Exists(Path.Combine(dir, "vodka.exe")))
+                if (Directory.Exists(dir) && (File.Exists(Path.Combine(dir, "BRLauncherGame.exe")) ||
+                                              File.Exists(Path.Combine(dir, LegacyMigrationService.LegacyExeName))))
                 {
-                    VodkaRoot = dir;
+                    RuntimeRoot = LegacyMigrationService.TryMigrateRuntime(dir) ?? dir;
                     break;
                 }
             }
@@ -189,17 +295,19 @@ public sealed class LauncherConfig
 
         // 2) Dados e cache padrão (o runtime usa esses diretórios quando LARP_DATA_DIR / LARP_CACHE_DIR são passados).
         if (!fillMissingOnly || string.IsNullOrWhiteSpace(DataDir))
-            DataDir = Path.Combine(appData, "app.skuza.vodka", "data");
+            DataDir = Path.Combine(AppPaths.RoamingDir, "data");
         if (!fillMissingOnly || string.IsNullOrWhiteSpace(CacheDir))
-            CacheDir = Path.Combine(appData, "app.skuza.vodka", "cache");
+            CacheDir = Path.Combine(AppPaths.RoamingDir, "cache");
 
-        // 3) Pasta do jogo: na primeira vez (ou sob pedido) importa do launcher-config.json do VODKA, se existir.
-        var vodkaConfig = Path.Combine(appData, "app.skuza.vodka", "launcher-config.json");
-        if (!File.Exists(vodkaConfig)) return;
+        // 3) Pasta do jogo: na primeira vez (ou sob pedido) importa do launcher-config.json do runtime, se existir.
+        var runtimeConfig = Path.Combine(AppPaths.RoamingDir, "launcher-config.json");
+        if (!File.Exists(runtimeConfig) && File.Exists(Path.Combine(LegacyMigrationService.LegacyAppDataDir, "launcher-config.json")))
+            runtimeConfig = Path.Combine(LegacyMigrationService.LegacyAppDataDir, "launcher-config.json");
+        if (!File.Exists(runtimeConfig)) return;
 
         try
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(vodkaConfig));
+            using var doc = JsonDocument.Parse(File.ReadAllText(runtimeConfig));
             if (!doc.RootElement.TryGetProperty("paths", out var paths)) return;
 
             if (!fillMissingOnly || string.IsNullOrWhiteSpace(GameDir))
@@ -223,13 +331,17 @@ public sealed class LauncherConfig
     private static readonly string[] DlssPresets = { "default", "M", "L", "K", "J", "E", "D", "C", "B", "A" };
     private static readonly string[] DlssInt8Modes = { "off", "auto-precision", "auto-performance", "m-int8", "m-perf", "l-int8", "l-perf" };
 
-    /// <summary>Corrige valores fora da faixa aceita pelo runtime (igual ao Config::load do VODKA).</summary>
+    /// <summary>Corrige valores fora da faixa aceita pelo runtime (igual ao Config::load do upstream).</summary>
     private void Sanitize()
     {
         UpdateFeed = (UpdateFeed ?? "").Trim();
         if (UpdateFeed.Length > 2000) UpdateFeed = UpdateFeed[..2000];
         GameDir = (GameDir ?? "").Trim();
         ExecPackDir = (ExecPackDir ?? "").Trim();
+        RuntimeRoot = (RuntimeRoot ?? "").Trim();
+        DataDir = (DataDir ?? "").Trim();
+        CacheDir = (CacheDir ?? "").Trim();
+        ModsDir = (ModsDir ?? "").Trim();
         if (SubrenderWorkers != 0) SubrenderWorkers = Math.Clamp(SubrenderWorkers, 5, 8);
         if (!DlssPresets.Contains(DlssPreset)) DlssPreset = "default";
         if (!DlssInt8Modes.Contains(DlssInt8)) DlssInt8 = "off";

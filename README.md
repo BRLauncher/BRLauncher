@@ -1,40 +1,50 @@
 # BRLauncher
 
-Launcher **pt-BR** para Windows (WPF, .NET 10) para o GTA VI rodando pelo runtime
-[VODKA](https://github.com/skuza-oss/vodka). Reúne detecção de hardware e perfis
+Launcher **pt-BR** para Windows (WPF, .NET 10) com runtime próprio do BRLauncher
+para o GTA VI. O runtime é baseado no projeto upstream
+[skuza-oss/vodka](https://github.com/skuza-oss/vodka) (GPL-3.0-or-later) e roda como
+`Runtime\BRLauncher\BRLauncherGame.exe`. Reúne detecção de hardware e perfis
 gráficos, ajustes de mods/DLLs, preparação offline de shaders, volante HORI Force
-(Wheel Bridge), atualização automática do launcher e do runtime VODKA — e junta a
+(Wheel Bridge), atualização automática do launcher e do runtime — e junta a
 build do jogo com a pasta do executável (`early_xmas`) antes de abrir o jogo.
 
 > Este repositório contém **apenas o código e os recursos do launcher**. Build do
-> jogo, `early_xmas`, runtime VODKA, mods, dados de usuário, backups e executáveis
+> jogo, `early_xmas`, runtime, mods, dados de usuário, backups e executáveis
 > gerados **não** são versionados (veja [O que fica fora do Git](#o-que-fica-fora-do-git)).
 
 ## Recursos
 
 - **Início**: botão JOGAR com seleção (Jogar agora ou Carregar shaders e jogar nos
   modos Rápido, Balanceado e Completo), além dos botões Atualizar e Carregar shaders.
-- **Junção build + executável**: o runtime VODKA exige `game_scarlett_master.exe`,
+- **Runtime próprio**: pasta `Runtime\BRLauncher` com `BRLauncherGame.exe` como único
+  executável (GPL-3.0-or-later, baseado no runtime upstream `skuza-oss/vodka`); o
+  jogo aparece como BRLauncher. Licença em `Dados\Runtime-LICENSE.txt`.
+- **Junção build + executável**: o runtime exige `game_scarlett_master.exe`,
   os `.pad` e os `.rpf` na mesma pasta; o BRLauncher resolve a build, encontra o
   `early_xmas` e sobrepõe os arquivos com backup e conferência SHA-256.
 - **Perfis rápidos e ESCANEAR PC**: Máximo, Qualidade, Equilibrado, Desempenho,
   PC Fraco e Hardcore (1280×720), com detecção de GPU/VRAM, driver, RAM, resolução,
   pagefile, HAGS e modelo DLSS 5.
-- **PC Setup e shaders offline**: verificações no estilo VODKA e preparação de
-  shaders pelo runtime, com log ao vivo.
+- **PC Setup e shaders offline**: verificações do PC e preparação de shaders pelo
+  runtime, com log ao vivo.
 - **Mods, DLLs, runtimes e opções avançadas**: manifesto com SHA-256, ativar/desativar
   mods, loadouts, verificação de DLLs e ajustes de lançamento (`LARP_*`).
 - **Biblioteca de mods (`Mods\`)**: pasta própria do launcher com fontes, mods prontos,
   binários compilados e pacotes `.zip`; compila os mods com código-fonte (`build.bat`/MSVC)
-  sem instalar nada no runtime VODKA.
+  sem instalar nada em `Runtime\BRLauncher`.
 - **Volante HORI Force**: página Volante com rotação, telemetria e barras de
   acelerador/freio (somente leitura). O BRLauncher não altera `WheelBridge.ini`.
-- **Câmera**: desliga o override de 1ª pessoa do VODKA (`first_person = off` e
+- **Câmera**: desliga o override de 1ª pessoa do runtime (`first_person = off` e
   `LARP_FIRST_PERSON=off`) e deixa o controle com o Kerosene (menu em **F4**,
   1ª pessoa em **F12**, inclusive em veículos).
 - **Atualização automática**: verifica o BRLauncher (manifesto JSON/API de releases),
   baixa com SHA-256/tamanho, faz backup, troca o `.exe` e reinicia; atualiza o
-  runtime VODKA oficial preservando mods, DLLs e `settings.ini`.
+  runtime do BRLauncher a partir da release oficial do upstream (`skuza-oss/vodka`),
+  preservando mods, DLLs e `settings.ini`.
+- **Migração automática**: na primeira execução após a atualização, a instalação
+  antiga (`Runtime\VODKA`, `%APPDATA%\app.skuza.vodka`, `%LOCALAPPDATA%\VODKA`,
+  `Dados\VODKA-LICENSE.txt`) é renomeada para o layout do BRLauncher, sem apagar
+  dados do usuário.
 - **Extras**: tarefas com progresso em tempo real, logs e ícone neon próprio.
 
 ## Requisitos
@@ -42,7 +52,8 @@ build do jogo com a pasta do executável (`early_xmas`) antes de abrir o jogo.
 - Windows 10/11 x64
 - [.NET 10 SDK](https://dotnet.microsoft.com/) para compilar (o publish atual é
   framework-dependent: o PC precisa do .NET 10 Desktop Runtime)
-- Runtime VODKA oficial instalado/localizado em `Runtime\VODKA` (com `vodka.exe`)
+- Runtime do BRLauncher em `Runtime\BRLauncher` (com `BRLauncherGame.exe`; uma
+  instalação antiga em `Runtime\VODKA` é migrada sozinha)
 - Uma cópia legal do jogo/build do usuário e a pasta do executável (`early_xmas`)
 
 ## Compilar e publicar
@@ -68,7 +79,7 @@ Feche o `BRLauncher.exe` em execução antes de publicar por cima. O publish ger
 
 ## Como o jogo é montado (build + `early_xmas`)
 
-O VODKA não faz uma fusão mágica de pastas: o runtime valida e executa
+O runtime não faz uma fusão mágica de pastas: ele valida e executa
 `<pasta do jogo>\game_scarlett_master.exe`, e o jogo precisa achar os `.rpf`
 (`appdata0.rpf` etc.) na mesma pasta. A build baixada (ex.:
 `hJ0loApXBB5IUcZWBQhK\gta vli xbox\GTA6.Xbox.v1.0.2.1-CYBERLEEK`) tem os dados;
@@ -90,7 +101,7 @@ agora**):
    tem conteúdo diferente (tamanho + SHA-256), guarda a versão antiga em
    `Backups\Jogo_<datahora>\`, copia por arquivo temporário `.brlauncher.tmp` e
    confere o SHA-256 no destino. Arquivos idênticos não são escritos. Nada é
-   apagado; `vodka.exe`, `BRLauncherGame.exe` e `WheelBridge.ini` nunca são tocados.
+   apagado; `BRLauncherGame.exe` e `WheelBridge.ini` nunca são tocados.
 4. **Valida e registra**: confere executável, `.pad` e `.rpf`, grava
    `Dados\juncao.log` e normaliza `GameDir`/`ExecPackDir` no `config.json`.
 
@@ -109,24 +120,25 @@ Configurável em **Configurações → Atualizações automáticas**:
   `BRLauncher.exe` na raiz; depois de conferir, o aplicador faz backup em
   `Backups\Atualizacao-…`, troca o `.exe` e reabre o launcher. Modelo em
   `Atualizacoes\manifest.exemplo.json`.
-- **Runtime VODKA**: consulta as releases oficiais de `skuza-oss/vodka`, baixa
-  `vodka-win64.zip`, confere SHA-256 e aplica sobre `VodkaRoot` com backup em
-  `Backups\VODKA-…`, preservando `mods\`, DLLs, `settings.ini`, `Dados\`, `Perfis\`,
-  `Backups\`, `Runtime\` e `Atualizacoes\`, e sincroniza `BRLauncherGame.exe` com o
-  novo `vodka.exe`. Só aplica com o jogo fechado.
+- **Runtime do BRLauncher**: consulta as releases oficiais do upstream
+  `skuza-oss/vodka`, baixa o asset win64 (`vodka-win64.zip`), confere o SHA-256,
+  extrai e adapta o pacote (executável renomeado para `BRLauncherGame.exe`;
+  launcher e documentação antigos descartados) e aplica sobre `Runtime\BRLauncher`
+  com backup em `Backups\Runtime-…`, preservando `mods\`, DLLs, `settings.ini`,
+  `Dados\`, `Perfis\`, `Backups\`, e `Atualizacoes\`. Só aplica com o jogo fechado.
 
 Verificação ao abrir e a cada 6 h; logs em `Dados\Updates\update.log`.
 
 ## Biblioteca de mods (`Mods\`)
 
 A página **Mods** tem o cartão *Biblioteca de mods do BRLauncher*, com os botões
-**Compilar mods e gerar zips**, **Importar mods do VODKA** e **Abrir pasta Mods**.
+**Compilar mods e gerar zips**, **Importar mods do runtime** e **Abrir pasta Mods**.
 A pasta fica ao lado do `BRLauncher.exe` e é gerada em tempo de execução (não entra
 no Git):
 
 ```text
 Mods/
-  Fontes/       código-fonte copiado de Runtime\VODKA\mods (ex.: Kerosene-main)
+  Fontes/       código-fonte copiado de Runtime\BRLauncher\mods (ex.: Kerosene-main)
   Prontos/      mods prontos (.asi/.dll, pastas de dados e documentação)
   Compilados/   <Mod>\<Mod>.asi + <Mod>\<Mod>\ (dados) + build-info.json + build.log
   Pacotes/      .zip do mod compilado e dos mods prontos + SHA256SUMS.txt
@@ -136,7 +148,7 @@ Mods/
 
 `Services\ModsLibraryService.cs` faz o fluxo:
 
-1. **Importa** fontes e mods prontos de `Runtime\VODKA\mods` **somente para leitura**
+1. **Importa** fontes e mods prontos de `Runtime\BRLauncher\mods` **somente para leitura**
    (o runtime não é alterado). Logs, `.off`/`.disabled` e pastas `*UpdateStaging_*`
    são ignorados; `WheelBridge.ini` nunca é sobrescrito na biblioteca.
 2. **Compila** cada fonte com `build.bat` (MSVC/Visual Studio Build Tools, via
@@ -149,7 +161,7 @@ Mods/
    `Dados\mods-library.log`.
 
 Nada é instalado no runtime automaticamente: para usar o mod compilado, copie o
-conteúdo do `.zip` para `Runtime\VODKA\mods` com o jogo fechado (instruções no
+conteúdo do `.zip` para `Runtime\BRLauncher\mods` com o jogo fechado (instruções no
 `LEIA.txt` do pacote). O autoteste confere a pasta, os hashes, os zips e o manifesto
 (`biblioteca-mods: OK`).
 
@@ -163,16 +175,17 @@ Gta6Launcher/
   Services\
     GameAssemblyService.cs  junção build + early_xmas
     GameRunner.cs           monta o ambiente LARP_* e inicia o BRLauncherGame.exe
+    LegacyMigrationService.cs  migra a instalação antiga para o layout do BRLauncher
     ModsLibraryService.cs   pasta Mods\, importação, compilação e pacotes .zip
     RuntimeTweaksService.cs câmera 1ª pessoa/Kerosene (F4/F12), com backup
-    UpdateService.cs        auto-atualização do launcher e do runtime VODKA
+    UpdateService.cs        auto-atualização do launcher e do runtime
     PcSetupService.cs       verificações do PC Setup e preparação de shaders
     SettingsService.cs      perfis e settings.ini do runtime
     (demais serviços: mods, runtimes, DLLs, volante, logs etc.)
   Theme\Styles.xaml       estilos e cores neon
   Assets\                 imagens de fundo/banners e arte do ícone
   Fonts\                  Orbitron (SIL OFL 1.1) + OFL-Orbitron.txt
-  Resources\              VODKA-LICENSE.txt, get-runtimes.ps1
+  Resources\              Runtime-LICENSE.txt, get-runtimes.ps1
   Atualizacoes\           manifest.exemplo.json e LEIA.txt
   LEIA-ME.txt             manual completo do usuário
   app.ico, app.manifest, AssemblyInfo.cs, Gta6Launcher.csproj
@@ -184,7 +197,7 @@ O `.gitignore` exclui:
 
 - `bin/`, `obj/`, `.vs/` e arquivos de usuário/IDE;
 - `Dados/`, `Backups/`, `Perfis/`, `Runtime/`, `Volante/` — config local, perfis,
-  backups, runtime VODKA/mods e volante;
+  backups, runtime/mods e volante;
 - `Atualizacoes\manifest.json` (feed de produção) e zips de atualização;
 - logs, temporários e `*.brlauncher.tmp`.
 
@@ -193,12 +206,14 @@ quaisquer executáveis publicados.
 
 ## Terceiros, licenças e marcas
 
-- **Runtime VODKA** (`skuza-oss/vodka`): GPL-3.0-or-later. O BRLauncher usa o
-  runtime instalado localmente e inclui o aviso em `Resources\VODKA-LICENSE.txt`.
+- **Runtime do BRLauncher**: derivado do runtime upstream `skuza-oss/vodka`
+  (GPL-3.0-or-later). O BRLauncher usa o runtime instalado localmente e inclui o
+  aviso da licença em `Resources\Runtime-LICENSE.txt` (extraído para
+  `Dados\Runtime-LICENSE.txt`).
 - **Fonte Orbitron**: SIL Open Font License 1.1 (`Fonts\OFL-Orbitron.txt`).
 - **Wheel Bridge** e demais mods/DLLs: obras de terceiros, instaladas no ambiente
   local do usuário; não são redistribuídas neste repositório. O BRLauncher não
-  modifica `WheelBridge.ini` nem o `vodka.exe` original.
+  modifica `WheelBridge.ini` nem o executável do runtime.
 - **GTA VI / GTA** são marcas da Rockstar Games/Take-Two. Este projeto não é
   afiliado nem endossado por eles e não distribui arquivos do jogo.
 

@@ -31,21 +31,25 @@ Atualizacoes automaticas). Ele cuida de duas coisas:
      Perfis\, Backups\, Runtime\, Atualizacoes\ nem Volante\.
    - O log fica em Dados\Updates\update.log.
 
-2) RUNTIME VODKA / JOGO
-   - Fonte oficial: https://github.com/skuza-oss/vodka/releases (espelho
-     https://git.gtahub.st/skuza/vodka como reserva), asset vodka-win64.zip +
-     SHA256SUMS.txt.
-   - Verifica a ultima release; se for mais nova que o vodka.exe instalado,
-     baixa, confere o SHA-256 (SHA256SUMS.txt e digest da release) e aplica
-     somente o nucleo oficial (vodka.exe, vodka-launcher.exe, docs, scripts\,
-     shader-replace\) sobre a pasta do runtime, com backup em
-     Backups\VODKA-<antiga>-para-<nova>-<datahora>.
-   - Preserva mods (mods\, WheelBridge.ini/asi, ViceHook, Menyoo etc.), DLLs
-     (xinput1_4.dll, dxgi.dll, SDL3.dll, MFG) e sincroniza BRLauncherGame.exe
-     com o novo vodka.exe (o jogo continua aparecendo como BRLauncher).
-   - So instala com o jogo fechado. Se "Instalar runtime VODKA sozinho" estiver
-     ligado e o jogo estiver aberto, a atualizacao fica pendente e e aplicada
-     assim que o jogo fechar.
+2) RUNTIME DO BRLAUNCHER / JOGO
+   - Runtime proprio em Runtime\BRLauncher, com BRLauncherGame.exe como unico
+     executavel (baseado no runtime upstream skuza-oss/vodka, GPL-3.0-or-later;
+     licenca em Dados\Runtime-LICENSE.txt).
+   - Fonte oficial das atualizacoes: https://github.com/skuza-oss/vodka/releases
+     (espelho https://git.gtahub.st/skuza/vodka como reserva), asset
+     vodka-win64.zip + SHA256SUMS.txt.
+   - Verifica a ultima release; se for mais nova que a versao instalada em
+     Runtime\BRLauncher, baixa, confere o SHA-256 (SHA256SUMS.txt e digest da
+     release), extrai em staging, renomeia o executavel do pacote para
+     BRLauncherGame.exe e descarta o launcher e a documentacao antigos.
+   - Aplica somente o nucleo do runtime (BRLauncherGame.exe, DLLs, shader-replace\,
+     dlss\, fsr\, xess\, streamline\ etc.) sobre Runtime\BRLauncher, com backup em
+     Backups\Runtime-<antiga>-para-<nova>-<datahora>.
+   - Preserva mods (mods\, WheelBridge.ini/asi, ViceHook, Menyoo etc.), DLLs de
+     mods e settings.ini; o jogo continua aparecendo como BRLauncher.
+   - So instala com o jogo fechado. Se "Instalar runtime BRLauncher sozinho"
+     estiver ligado e o jogo estiver aberto, a atualizacao fica pendente e e
+     aplicada assim que o jogo fechar.
 
 VARIAVEIS DE AMBIENTE
 - BRLAUNCHER_UPDATE_FEED: URL/caminho do manifesto do BRLauncher (vence a config).
@@ -55,5 +59,5 @@ DICAS
   o SHA-256 (Get-FileHash arquivo.zip -Algorithm SHA256), publique o zip e o
   manifesto JSON, e suba a versao no csproj (<Version>).
 - "Verificar agora" apenas consulta e mostra o resultado; "Baixar e instalar
-  BRLauncher" baixa, confere, aplica e reabre; "Atualizar runtime VODKA" faz o
-  mesmo para o runtime.
+  BRLauncher" baixa, confere, aplica e reabre; "Atualizar runtime BRLauncher" faz
+  o mesmo para o runtime.

@@ -1,5 +1,5 @@
 ============================================================
- BRLauncher — Launcher do GTA VI via VODKA
+ BRLauncher — Launcher do GTA VI via runtime próprio
 ============================================================
 
 COMO USAR
@@ -10,7 +10,7 @@ COMO USAR
   3. Clique em JOGAR: abre a seleção — JOGAR AGORA (inicia direto) ou
      CARREGAR SHADERS E JOGAR nos modos Rápido, Balanceado ou Completo
   4. Ao lado do JOGAR: ATUALIZAR verifica/instala atualizações do BRLauncher
-     e do runtime VODKA; CARREGAR SHADERS prepara os shaders sem abrir o jogo
+     e do runtime do BRLauncher; CARREGAR SHADERS prepara os shaders sem abrir o jogo
   5. Configurações → Pasta do jogo (build) e Pasta do executável (early_xmas):
      pode apontar para a pasta baixada (ex.: Downloads\hJ0loApXBB5IUcZWBQhK) que
      o BRLauncher resolve a build, localiza o early_xmas sozinho (campo vazio =
@@ -18,7 +18,7 @@ COMO USAR
      "JUNÇÃO BUILD + EARLY_XMAS" no fim deste arquivo
   6. Mods → "Compilar mods e gerar zips": cria/atualiza a pasta Mods\ do
      BRLauncher (fontes, prontos, compilados e pacotes .zip), sem instalar nada
-     no runtime VODKA — ver a seção "BIBLIOTECA DE MODS" no fim deste arquivo
+     no runtime do BRLauncher — ver a seção "BIBLIOTECA DE MODS" no fim deste arquivo
 
 ESCANEAR PC (configuração automática)
   Lê GPU/VRAM e driver (nvidia-smi ou registro do Windows), RAM, CPU/threads,
@@ -38,13 +38,17 @@ ESCANEAR PC (configuração automática)
   passe o mouse sobre o texto para ver GPU, CPU, RAM, tela, ajustes e avisos.
 
 PASTAS (tudo fica dentro desta pasta)
-  Dados\      config.json — caminhos do jogo/VODKA e opções de lançamento
+  Runtime\BRLauncher\  runtime próprio do BRLauncher: BRLauncherGame.exe + DLLs,
+                       mods\ e shader-replace\ (baseado em skuza-oss/vodka, GPL-3.0-or-later)
+  Dados\      config.json — caminhos do jogo/runtime e opções de lançamento;
+              Runtime-LICENSE.txt e get-runtimes.ps1 (licença e instalador oficiais)
   Perfis\     um .ini pronto para cada perfil, recriado a cada abertura.
-              Para usar sem o launcher, copie o arquivo sobre o settings.ini do VODKA:
-              %APPDATA%\app.skuza.vodka\data\7952987A\settings.ini
+              Para usar sem o launcher, copie o arquivo sobre o settings.ini do runtime:
+              %APPDATA%\BRLauncher\data\7952987A\settings.ini
   Backups\    backup automático do settings.ini antes de aplicar um perfil
-              (mantém os 20 mais recentes). Volante-Antigo-2026-12-17\ guarda
-              os arquivos antigos de volante removidos nesta revisão.
+              (mantém os 20 mais recentes), de updates de runtime (Runtime-...)
+              e de mods. Volante-Antigo-2026-12-17\ guarda os arquivos antigos
+              de volante removidos nesta revisão.
 
 VOLANTE — WHEEL BRIDGE ORIGINAL (v0.6.0-beta)
   O único mod de volante instalado é o original de maruyamajin/wheel-bridge
@@ -54,8 +58,8 @@ VOLANTE — WHEEL BRIDGE ORIGINAL (v0.6.0-beta)
     mods\WheelBridge.ini   (padrão original; o próprio mod grava as mudanças)
     mods\WheelBridge\      (menu Racing/Neon, skins e fontes originais)
     mods\WheelBridge-LICENSE.txt / -NOTICE.md / -START-HERE.txt / -CHANGELOG.md
-  Isso vale para a pasta de mods que o BRLauncher usa (Runtime\VODKA\mods) e
-  para a instalação do VODKA em %LOCALAPPDATA%\VODKA\mods.
+  Isso vale para a pasta de mods que o BRLauncher usa (Runtime\BRLauncher\mods) e
+  para a instalação do runtime em %LOCALAPPDATA%\BRLauncherRuntime\mods.
   - Ajustes: dentro do jogo, pressione \ para abrir o menu do Wheel Bridge.
     O BRLauncher NÃO grava mais o WheelBridge.ini; sliders, presets e backups
     próprios de volante, a skin "brlauncher" e os guias antigos foram removidos.
@@ -89,7 +93,7 @@ TAREFAS — PROGRESSO EM TEMPO REAL
       horário de início, tempo decorrido e estado;
     - operações acompanhadas: Escanear PC, Otimizar RAM, aplicar perfis,
       salvar gráficos, Iniciar/Fechar jogo, Verificar PC Setup, aplicar
-      correções, Preparar shaders (com a saída do vodka.exe ao vivo),
+      correções, Preparar shaders (com a saída do BRLauncherGame.exe ao vivo),
       verificar e instalar/reparar runtimes (com log do instalador),
       loadouts e integridade dos mods, opções avançadas e ligar/desligar o
       Wheel Bridge original;
@@ -135,7 +139,7 @@ RÓTULOS DINÂMICOS DE RESOLUÇÃO
 OBSERVAÇÕES
   - Os perfis manuais usam DLSS (placas NVIDIA RTX). Em placas AMD, use o ESCANEAR PC
     (que já escolhe FSR) ou troque Upscaler e Gerador de frames para FSR na aba Gráficos.
-  - O VODKA exige Direct3D 12 com Shader Model 6.6, driver com enhanced barriers e CPU com AVX2.
+  - O runtime exige Direct3D 12 com Shader Model 6.6, driver com enhanced barriers e CPU com AVX2.
   - Troque de perfil com o jogo fechado; reinicie o jogo para aplicar.
   - Telemetria (FPS, VRAM, memória) na tela Início; log em tempo real na aba Logs.
 
@@ -250,36 +254,36 @@ not met.
 
 
 ================================================================
- NOVO NA VERSÃO 1.1 - FUNCIONALIDADES DO VODKA OFICIAL
+ NOVO NA VERSÃO 1.1 - FUNCIONALIDADES DO runtime OFICIAL
 ================================================================
 
-BRLauncher 1.1 agora faz tudo o que o launcher oficial do VODKA faz,
+BRLauncher 1.1 agora faz tudo o que o launcher oficial do runtime faz,
 só que num só lugar e com interface em português:
 
   * PC SETUP (menu "PC Setup")
-      - Verificações reais do PC no estilo do VODKA: GPU, driver NVIDIA,
+      - Verificações reais do PC no estilo do runtime: GPU, driver NVIDIA,
         perfil recomendado (Series S para GPUs fracas), pagefile, HAGS,
         perfil NVIDIA (nvprofile), preferência de GPU, arquivos do jogo,
         shader-replace, remappers, overlays, memória/disco e modelo DLSS 5.
       - Botão "Corrigir" aplica a solução certa (pagefile, HAGS, nvprofile
-        e preferência de GPU pedem elevação do Windows, como no VODKA).
+        e preferência de GPU pedem elevação do Windows, como no runtime).
       - Pré-compilação de shaders (prepare-shaders): Completo / Equilibrado
         / Rápido, com log ao vivo e botão Cancelar.
 
   * RUNTIMES (menu "Runtimes")
-      - Verifica os 10 componentes do VODKA por SHA-256 (D3D12 Agility,
+      - Verifica os 10 componentes do runtime por SHA-256 (D3D12 Agility,
         DLSS, DLSS RR, Reflex, DLSS INT8, Streamline, MFG-Unlocker, FSR,
-        XeSS, SDL3) direto na pasta C:\Users\<você>\AppData\Local\VODKA.
+        XeSS, SDL3) direto na pasta do runtime (Runtime\BRLauncher).
       - Instala / repara os componentes que faltam usando o script oficial
-        get-runtimes.ps1 do VODKA (baixa dos servidores oficiais).
+        get-runtimes.ps1 do runtime (baixa dos servidores oficiais).
 
   * MODS (menu "Mods")
-      - Lista as DLL/ASI da pasta mods\ ao lado do vodka.exe.
+      - Lista as DLL/ASI da pasta mods\ ao lado do BRLauncherGame.exe.
       - Ativa/desativa mods com um clique (renomeia para .off/.disabled,
-        exatamente como o VODKA) e liga/desliga os mods nativos.
+        exatamente como o runtime) e liga/desliga os mods nativos.
 
   * AVANÇADO (menu "Avançado")
-      - Todas as opções LARP_* do VODKA: preset DLSS (M, L, K, J, E, D,
+      - Todas as opções LARP_* do runtime: preset DLSS (M, L, K, J, E, D,
         C, B, A), DLSS INT8, mip bias, threads do sub-render, lazy
         pipelines, MFG-Unlocker, overlay de desempenho, banner, DRED
         (diagnóstico de crash), correções de clima/chuva, skip intro,
@@ -287,13 +291,13 @@ só que num só lugar e com interface em português:
         DualSense (entrada nativa/SDL, gatilhos, haptics, lightbar).
       - "Salvar" e "Restaurar padrões".
 
-  * JOGAR usa a mesma linha de comando do VODKA:
+  * JOGAR usa a mesma linha de comando do runtime:
     run <jogo> --execute --console X --stream-budget N --card-budget N -- [-skipToIIS]
 
-  * Nome do jogo: o BRLauncher roda uma cópia do runtime chamada
-    BRLauncherGame.exe (o vodka.exe original fica intacto) e mantém o título
-    da janela como "BRLauncher" — é assim que o jogo aparece na barra de
-    tarefas, no Alt+Tab e no Gerenciador de Tarefas.
+  * Nome do jogo: o runtime do BRLauncher usa o executável BRLauncherGame.exe
+    (único da pasta Runtime\BRLauncher) e mantém o título da janela como
+    "BRLauncher" — é assim que o jogo aparece na barra de tarefas, no
+    Alt+Tab e no Gerenciador de Tarefas.
 
   * Auto-teste: BRLauncher.exe --selftest percorre todas as páginas,
     salva capturas em Dados\selftest_*.png e grava Dados\selftest.log.
@@ -301,11 +305,12 @@ só que num só lugar e com interface em português:
 ----------------------------------------------------------------
  CRÉDITOS E LICENÇA
 ----------------------------------------------------------------
-O script get-runtimes.ps1 e a licença do VODKA (GPL-3.0-or-later) foram
-copiados do projeto oficial "VODKA" (skuza-oss/vodka, © skuza-oss) e
-ficam em Dados\get-runtimes.ps1 e Dados\VODKA-LICENSE.txt. O BRLauncher
-não copia os ~1,7 GB de DLLs: ele gerencia a pasta do VODKA que você já
-tem instalada, sem duplicar arquivos.
+O script get-runtimes.ps1 e a licença GPL-3.0-or-later foram copiados do
+projeto upstream skuza-oss/vodka (© skuza-oss), que é a base do runtime
+próprio do BRLauncher: ficam em Dados\get-runtimes.ps1 e
+Dados\Runtime-LICENSE.txt. O BRLauncher não copia os ~1,7 GB de DLLs:
+ele usa a pasta do runtime que você já tem instalada (Runtime\BRLauncher),
+sem duplicar arquivos. Na 1.6.0 a instalação antiga foi migrada sozinha.
 
 O mod de volante é o Wheel Bridge original de maruyamajin
 (github.com/maruyamajin/wheel-bridge, © maruyamajin, GPL-3.0-or-later),
@@ -321,7 +326,7 @@ Causa: o perfil gravava valores de escala de textura DISTANTE abaixo do
 mínimo que o jogo aceita (tex_lod_scale_lod e slod1..4 = 0.25; o jogo só
 aceita 0.5 / 1 / 2 / 4 / 8), o que quebrava as texturas de longe.
 Corrigido: texturas 1 nível abaixo (igual ao preset Performance do
-VODKA), escalas nos valores válidos, decalques em 1/8->1/2 resolução e
+runtime), escalas nos valores válidos, decalques em 1/8->1/2 resolução e
 streaming de textura com 2 upgrades por frame. O settings.ini antigo
 fica salvo em Backups\settings_*.ini.
 
@@ -345,7 +350,7 @@ O botão "OTIMIZAR RAM" executa uma coleta completa do garbage collector
 e libera o working set ocioso do próprio BRLauncher. Ele não força o
 Windows a remover a memória do jogo nem a paginá-la para o disco, pois
 isso pioraria o FPS e poderia causar stutter. Ao jogar, o Windows e o
-VODKA continuam gerenciando a memória do jogo normalmente.
+runtime continuam gerenciando a memória do jogo normalmente.
 
 
 ----------------------------------------------------------------
@@ -360,22 +365,21 @@ interfere no jogo nem no desempenho durante a partida.
 
 
 ----------------------------------------------------------------
- NOME DO JOGO: BRLAUNCHER (18/12)
+ NOME DO JOGO: BRLAUNCHER (18/12 · runtime próprio desde a 1.6.0)
 ----------------------------------------------------------------
-O jogo agora aparece como BRLauncher, não como VODKA:
-- Processo: BRLauncherGame.exe — cópia idêntica do vodka.exe do runtime,
-  criada/atualizada automaticamente na pasta Runtime\VODKA na hora de
-  jogar (o vodka.exe original nunca é alterado nem removido).
+O jogo aparece como BRLauncher, nunca com o nome antigo do runtime:
+- Processo: BRLauncherGame.exe — executável único da pasta Runtime\BRLauncher,
+  usado para jogar, preparar shaders e aplicar perfis. Na 1.6.0 o executável
+  antigo foi renomeado no lugar: não existe cópia nem arquivo com o nome
+  antigo do runtime.
 - Janela: o título é mantido como "BRLauncher" enquanto o jogo está aberto
   (barra de tarefas, Alt+Tab e Gerenciador de Tarefas).
 - O ajuste de GPU de alto desempenho e o perfil de shader da NVIDIA são
   aplicados ao BRLauncherGame.exe (no PC Setup, reaplique se ele pedir).
-- Se não for possível criar a cópia, o BRLauncher usa o vodka.exe original
-  sem erro.
 
 
 ----------------------------------------------------------------
- ATUALIZAÇÕES AUTOMÁTICAS — BRLAUNCHER + RUNTIME VODKA (18/12 · v1.2.0)
+ ATUALIZAÇÕES AUTOMÁTICAS — BRLAUNCHER + RUNTIME DO BRLAUNCHER (18/12 · v1.2.0)
 ----------------------------------------------------------------
 A página Configurações ganhou o cartão "ATUALIZAÇÕES AUTOMÁTICAS" e a barra
 lateral mostra "▲ ATUALIZAÇÃO: ..." quando há algo novo (clique para abrir).
@@ -402,25 +406,26 @@ BRLAUNCHER (o próprio launcher):
   - Botões: "Verificar agora" (só consulta e mostra notas), "Baixar e instalar
     BRLauncher" / "Instalar e reiniciar" e "Abrir pasta de atualizações".
 
-RUNTIME VODKA / JOGO:
-  - Fonte oficial: github.com/skuza-oss/vodka/releases (espelho git.gtahub.st
-    como reserva), asset vodka-win64.zip + SHA256SUMS.txt.
-  - Se a versão instalada for mais nova ou igual, nada é baixado. Se o
-    vodka.exe antigo não tiver versão de arquivo nem CHANGELOG.md (instalações
-    anteriores à v1.2.0), a versão é tratada como desconhecida e a release
-    oficial mais recente é aplicada uma vez; o CHANGELOG.md passa a informar a
-    versão (ex.: 0.7.7) nas próximas verificações.
-  - Aplicação: só o núcleo oficial (vodka.exe, vodka-launcher.exe, docs,
-    scripts\ e shader-replace\) é copiado sobre a pasta do runtime, com backup
-    do que for sobrescrito em Backups\VODKA-<antiga>-para-<nova>-<datahora>.
+RUNTIME DO BRLAUNCHER / JOGO (atualizado na 1.6.0):
+  - Runtime próprio em Runtime\BRLauncher, com BRLauncherGame.exe como único
+    executável; dados do runtime em %APPDATA%\BRLauncher (migrados de
+    %APPDATA%\app.skuza.vodka) e instalação local antiga renomeada para
+    %LOCALAPPDATA%\BRLauncherRuntime.
+  - Fonte oficial das atualizações: github.com/skuza-oss/vodka/releases
+    (espelho git.gtahub.st como reserva), asset vodka-win64.zip +
+    SHA256SUMS.txt. Se a versão instalada for mais nova ou igual, nada é
+    baixado; a versão é lida de BRLauncher-runtime.version.
+  - Aplicação: o pacote é conferido por SHA-256, extraído em staging e
+    adaptado — o executável vira BRLauncherGame.exe e o launcher, a
+    documentação e os scripts antigos são descartados. Só o núcleo do runtime
+    é copiado sobre Runtime\BRLauncher, com backup do que for sobrescrito em
+    Backups\Runtime-<antiga>-para-<nova>-<datahora>.
     Mods (mods\, WheelBridge.asi/.ini, ViceHook, Menyoo...), DLLs
     (xinput1_4.dll, dxgi.dll, SDL3.dll, MFG), Dados\ e perfis são preservados.
-    O BRLauncherGame.exe é sincronizado com o novo vodka.exe para o jogo
-    continuar aparecendo como BRLauncher.
-  - "Instalar runtime VODKA sozinho" (padrão ligado): com o jogo fechado, baixa
+  - "Instalar runtime do BRLauncher sozinho" (padrão ligado): com o jogo fechado, baixa
     e aplica automaticamente com progresso na tela e em Tarefas. Com o jogo
     aberto, fica pendente e é aplicado sozinho assim que o jogo fechar; o botão
-    "Atualizar runtime VODKA" também faz o mesmo manualmente. Jogar fica
+    "Atualizar runtime do BRLauncher" também faz o mesmo manualmente. Jogar fica
     bloqueado enquanto o runtime está sendo aplicado.
   - Modelos prontos em Atualizacoes\: manifest.exemplo.json e LEIA.txt (como
     publicar uma nova versão e o fluxo completo).
@@ -446,27 +451,27 @@ INÍCIO (página principal):
     Completo), mas só prepara os shaders em segundo plano, sem abrir o jogo;
     o progresso e o log ficam no cartão PREPARAÇÃO OFFLINE DE SHADERS
     (PC Setup). O botão do PC Setup continua funcionando igual.
-  - ATUALIZAR verifica na hora: se só o runtime VODKA tiver novidade e a
-    opção "Instalar runtime VODKA sozinho" estiver ligada, baixa e aplica
+  - ATUALIZAR verifica na hora: se só o runtime do BRLauncher tiver novidade e a
+    opção "Instalar runtime do BRLauncher sozinho" estiver ligada, baixa e aplica
     com o jogo fechado (com o jogo aberto, avisa que instala ao fechar); se
     houver nova versão do BRLauncher, pergunta antes de baixar, conferir
     SHA-256, fazer backup em Backups\ e reiniciar. Sem novidades, mostra o
     resultado da verificação.
 
 CÂMERA EM 1ª PESSOA E MENU DO KEROSENE (TROCA 3ª ↔ 1ª PESSOA):
-  - Causa do bug: o runtime VODKA tem um toggle próprio de 1ª pessoa em F7
+  - Causa do bug: o runtime do BRLauncher tem um toggle próprio de 1ª pessoa em F7
     ([picture] first_person no settings.ini / LARP_FIRST_PERSON) e o mod
     Kerosene tem o First Person dele, que usa a visão nativa do jogo. Os
-    dois mexem na MESMA câmera; com o override do VODKA ligado, a volta
+    dois mexem na MESMA câmera; com o override do runtime ligado, a volta
     para a 3ª pessoa falhava (a documentação do Kerosene avisa: use um dos
     dois).
-  - Correção: o BRLauncher desliga o override do VODKA — grava
+  - Correção: o BRLauncher desliga o override do runtime — grava
     [picture] first_person = off no settings.ini ativo e no modelo
     00000000\settings.ini (perfis novos) e passa LARP_FIRST_PERSON=off ao
     iniciar o jogo. Quem controla a câmera é só o Kerosene, com teclas
     explícitas e funcionando também em veículos:
       menu do Kerosene ....... F4  (menu_key=F4; F5–F10 são reservadas
-                                    pelo VODKA, e F7 era o toggle antigo)
+                                    pelo runtime, e F7 era o toggle antigo)
       1ª pessoa do Kerosene .. F12 (first_person_key=F12)
       em veículos ............ ligado (first_person_vehicles=1)
     O F7 deixa de disputar a câmera; F4 abre só o menu do Kerosene.
@@ -476,7 +481,7 @@ CÂMERA EM 1ª PESSOA E MENU DO KEROSENE (TROCA 3ª ↔ 1ª PESSOA):
     início do jogo, com o jogo fechado. Antes de alterar qualquer arquivo
     é guardada uma cópia em Backups\ (settings_<datahora>.ini e
     Kerosene-settings_<datahora>.ini). O BRLauncher não toca em
-    WheelBridge.ini nem em vodka.exe.
+    WheelBridge.ini nem no BRLauncherGame.exe.
 
 ÍCONE:
   - O ícone do BRLauncher passou a ser a arte neon circular "BR LAUNCHER ·
@@ -488,7 +493,7 @@ VERSÃO E VALIDAÇÃO (18/12): versão 1.3.0; build Release 0 avisos/erros;
 publish em Desktop\BRLauncher (BRLauncher.exe 10.265.779 bytes, 1.3.0.0);
 --selftest 10/10 + "nome-processo: OK" + "atualizacoes: OK" +
 "inicio: OK" (layout 186×60 + 138×28 + 138×28, Stop 332; menu Jogar e
-menu Shaders abrem/fecham) + "camera: OK" (VODKA first_person=off,
+menu Shaders abrem/fecham) + "camera: OK" (runtime first_person=off,
 LARP_FIRST_PERSON=off; Kerosene menu_key=F4, first_person_key=F12,
 first_person_vehicles=1); capturas extras selftest_0b.png (menu Jogar) e
 selftest_0c.png (menu Shaders). Ajustes conferidos no disco com backups.
@@ -497,10 +502,10 @@ selftest_0c.png (menu Shaders). Ajustes conferidos no disco com backups.
 ----------------------------------------------------------------
  JUNÇÃO BUILD + EARLY_XMAS — O JOGO RODANDO PELO BRLAUNCHER (18/12 · v1.4.0)
 ----------------------------------------------------------------
-COMO O VODKA FAZ (o que foi descoberto):
+COMO O RUNTIME FAZ (o que foi descoberto):
   - O runtime não tem "juntar pastas" mágico: ele exige a pasta do jogo
     com game_scarlett_master.exe E os arquivos .rpf (appdata0.rpf etc.) na
-    MESMA pasta. Se faltar, o VODKA acusa "Missing or corrupted
+    MESMA pasta. Se faltar, o runtime acusa "Missing or corrupted
     appdata0.rpf. Ensure game_scarlett_master.exe is in the same folder as
     your .rpf files." e procura o executável via LARP_GAME_DIR (ou no cwd
     /ao lado/um nível acima).
@@ -526,7 +531,7 @@ O QUE O BRLAUNCHER FAZ AGORA (Services\GameAssemblyService.cs):
      (tamanho + SHA-256) é copiado por arquivo temporário .brlauncher.tmp e
      conferido por SHA-256 no destino; a versão antiga do destino é
      guardada em Backups\Jogo_<datahora>\; arquivo idêntico não é escrito
-     nem tocado. Nada é apagado; vodka.exe, BRLauncherGame.exe e
+     nem tocado. Nada é apagado; BRLauncherGame.exe e
      WheelBridge.ini nunca são alterados.
   4. Confere executável, .pad e .rpf, grava Dados\juncao.log (resultado,
      build, executável, backup, copiados, idênticos) e normaliza/salva
@@ -573,7 +578,7 @@ BIBLIOTECA DE MODS — PASTA MODS\, COMPILAÇÃO E PACOTES .ZIP (18/12 · v1.5.0
 O QUE É
   A pasta Mods\ ao lado do BRLauncher.exe guarda os mods do launcher:
     Fontes\      código-fonte (ex.: Kerosene-main, copiado do runtime sem build\)
-    Prontos\     mods prontos copiados de Runtime\VODKA\mods (somente leitura):
+    Prontos\     mods prontos copiados de Runtime\BRLauncher\mods (somente leitura):
                  Kerosene.asi, ViceHook.dll, WheelBridge.asi/.ini, pastas de dados
                  Kerosene\, WheelBridge\, Menyoo-...; logs, .off/.disabled e pastas
                  *UpdateStaging_* não são copiados; WheelBridge.ini nunca é
@@ -591,9 +596,9 @@ COMO USAR (página Mods)
     runtime (leitura), compila cada fonte com build.bat (MSVC / Visual Studio
     Build Tools) em área temporária, guarda em Compilados\ e gera/atualiza os .zip.
     Ao terminar, mostra o caminho do pacote do mod compilado.
-  - "Importar mods do VODKA": só copia fontes/prontos para a biblioteca.
+  - "Importar mods do runtime": só copia fontes/prontos para a biblioteca.
   - "Abrir pasta Mods": abre a pasta no Explorer.
-  - Nada é instalado no runtime VODKA: Runtime\VODKA, vodka.exe,
+  - Nada é instalado no runtime do BRLauncher: Runtime\BRLauncher,
     BRLauncherGame.exe e WheelBridge.ini ficam intactos. A instalação do .zip no
     jogo é manual (instruções no LEIA.txt de cada pacote).
   - Arquivo substituído (ex.: Kerosene.asi recompilado ou zip refeito) é guardado
@@ -612,7 +617,7 @@ VALIDAÇÃO (18/12 · v1.5.0)
     extraído confere com o compilado.
   - 1ª execução: 3.294 arquivos importados (0 erros); 2ª execução: 0 copiados /
     3.294 idênticos, com backup em Backups\Mods_20261218-234524\ (asi + 4 zips).
-  - Runtime VODKA intacto (Kerosene.asi, ViceHook.dll, WheelBridge.asi/.ini com
+  - Runtime do BRLauncher intacto (Kerosene.asi, ViceHook.dll, WheelBridge.asi/.ini com
     os mesmos tamanhos/hashes e datas); Mods\ com 305,3 MB em 3.534 arquivos.
   - --selftest 10/10 + nome-processo + atualizacoes + inicio + camera + juncao +
     "biblioteca-mods: OK (pasta Mods\ · 1 fonte(s) · 11 pronto(s) ·

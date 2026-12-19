@@ -7,23 +7,25 @@ using Gta6Launcher.Models;
 namespace Gta6Launcher.Services;
 
 /// <summary>
-/// Inicia o runtime do jogo (VODKA) direto, sem a UI dele, com as mesmas variáveis LARP_* e
-/// argumentos que o launcher oficial monta em process/environment.rs (GPL-3.0, skuza-oss/vodka).
-/// Para o jogo aparecer com o nome BRLauncher, roda uma cópia do vodka.exe chamada
-/// BRLauncherGame.exe (o original não é alterado) e mantém o título da janela como "BRLauncher".
+/// Inicia o runtime do BRLauncher direto, sem interface própria, com as mesmas variáveis LARP_*
+/// e argumentos do runtime (GPL-3.0-or-later; créditos no README.md).
+/// O runtime roda com o nome BRLauncherGame.exe (sem o nome antigo em nenhum arquivo) e mantém o
+/// título da janela como "BRLauncher".
 /// </summary>
 public static class GameRunner
 {
-    /// <summary>Nome do processo com que o jogo aparece no Windows (cópia renomeada do runtime).</summary>
+    /// <summary>Nome do processo com que o jogo aparece no Windows.</summary>
     public const string GameProcessName = "BRLauncherGame";
+
+    /// <summary>Executável do runtime do BRLauncher (único executável da pasta do runtime).</summary>
+    public const string RuntimeExeName = "BRLauncherGame.exe";
 
     /// <summary>Título da janela do jogo na barra de tarefas / Alt+Tab.</summary>
     public const string WindowTitle = "BRLauncher";
 
-    private const string BrandedExeName = "BRLauncherGame.exe";
-    private static readonly string[] ProcessNames = { GameProcessName, "vodka", "game_scarlett_master" };
+    private static readonly string[] ProcessNames = { GameProcessName, "game_scarlett_master" };
 
-    /// <summary>Variáveis controladas pelo BRLauncher: limpas antes de cada lançamento (is_managed_larp_env do VODKA).</summary>
+    /// <summary>Variáveis controladas pelo BRLauncher: limpas antes de cada lançamento (is_managed_larp_env do runtime).</summary>
     public static readonly string[] ManagedVars =
     {
         "LARP_DLSS_PRESET", "LARP_DLSS_INT8", "LARP_DLSS_INT8_DIR", "LARP_MIP_BIAS", "LARP_SUBRENDER_WORKERS",
@@ -39,49 +41,44 @@ public static class GameRunner
     public static bool IsRunning => ProcessNames.Any(n =>
         Process.GetProcessesByName(n).Any(p => { try { return !p.HasExited; } catch { return false; } }));
 
-    public static string? VodkaExe(LauncherConfig cfg) =>
-        string.IsNullOrWhiteSpace(cfg.VodkaRoot) ? null : Path.Combine(cfg.VodkaRoot, "vodka.exe");
+    /// <summary>Caminho do executável do runtime do BRLauncher (BRLauncherGame.exe).</summary>
+    public static string? RuntimeExe(LauncherConfig cfg) =>
+        string.IsNullOrWhiteSpace(cfg.RuntimeRoot) ? null : Path.Combine(cfg.RuntimeRoot, RuntimeExeName);
 
     /// <summary>
-    /// Executável usado para rodar o jogo: BRLauncherGame.exe, uma cópia idêntica do vodka.exe
-    /// com o nome do BRLauncher. Assim o jogo aparece como BRLauncherGame.exe (e não "vodka")
-    /// no Gerenciador de Tarefas e nos overlays. O vodka.exe original nunca é alterado; a cópia
-    /// é refeita sozinha quando o runtime muda. Se não for possível copiar (pasta sem permissão
-    /// ou cópia em uso), usa o que existir.
+    /// Executável usado para rodar o jogo: BRLauncherGame.exe. Numa instalação antiga que ainda
+    /// tenha só o executável com o nome legado, ele é renomeado para BRLauncherGame.exe na hora
+    /// (o conteúdo é o mesmo binário do runtime). Se não for possível renomear, usa o que existir.
     /// </summary>
     public static string? LaunchExe(LauncherConfig cfg)
     {
-        if (string.IsNullOrWhiteSpace(cfg.VodkaRoot)) return null;
-        var original = Path.Combine(cfg.VodkaRoot, "vodka.exe");
-        if (!File.Exists(original)) return null;
-        var branded = Path.Combine(cfg.VodkaRoot, BrandedExeName);
+        if (string.IsNullOrWhiteSpace(cfg.RuntimeRoot)) return null;
+        var exe = Path.Combine(cfg.RuntimeRoot, RuntimeExeName);
+        if (File.Exists(exe)) return exe;
+
+        var legacy = Path.Combine(cfg.RuntimeRoot, LegacyMigrationService.LegacyExeName);
+        if (!File.Exists(legacy)) return null;
         try
         {
-            var src = new FileInfo(original);
-            var dst = new FileInfo(branded);
-            if (!dst.Exists || dst.Length != src.Length || dst.LastWriteTimeUtc != src.LastWriteTimeUtc)
-            {
-                File.Copy(original, branded, overwrite: true);
-                File.SetLastWriteTimeUtc(branded, src.LastWriteTimeUtc);
-            }
-            return branded;
+            File.Move(legacy, exe);
+            return exe;
         }
         catch
         {
-            return File.Exists(branded) ? branded : original;
+            return legacy;
         }
     }
 
     public static (bool Ok, string Error) Start(LauncherConfig cfg)
     {
-        if (string.IsNullOrWhiteSpace(cfg.VodkaRoot))
-            return (false, "Pasta do VODKA não configurada.");
+        if (string.IsNullOrWhiteSpace(cfg.RuntimeRoot))
+            return (false, "Pasta do runtime do BRLauncher não configurada.");
 
-        var vodka = LaunchExe(cfg);
-        if (vodka == null || !File.Exists(vodka))
-            return (false, $"vodka.exe não encontrado em:\n{cfg.VodkaRoot}");
+        var runtimeExe = LaunchExe(cfg);
+        if (runtimeExe == null || !File.Exists(runtimeExe))
+            return (false, $"Runtime do BRLauncher não encontrado em:\n{cfg.RuntimeRoot}\n(esperado: {RuntimeExeName})");
 
-        // Junta a build (dados .rpf) com a pasta do executável (ex.: early_xmas): o runtime VODKA
+        // Junta a build (dados .rpf) com a pasta do executável (ex.: early_xmas): o runtime
         // exige game_scarlett_master.exe na mesma pasta dos dados do jogo. Idempotente: arquivos
         // idênticos não são copiados; o que diferir é copiado com backup em Backups\Jogo_<data>\.
         var assembly = GameAssemblyService.EnsureReady(cfg);
@@ -99,7 +96,7 @@ public static class GameRunner
         {
             // garante câmera 1ª pessoa sem conflito (só Kerosene) e menu Kerosene em F4 antes de abrir
             RuntimeTweaksService.Apply(cfg);
-            var psi = NewVodkaStart(cfg);
+            var psi = NewRuntimeStart(cfg);
             ApplyCommon(psi, cfg);
 
             psi.ArgumentList.Add("run");
@@ -133,12 +130,12 @@ public static class GameRunner
         }
     }
 
-    /// <summary>ProcessStartInfo base para o runtime do jogo (diretório de trabalho e limpeza das variáveis gerenciadas).</summary>
-    public static ProcessStartInfo NewVodkaStart(LauncherConfig cfg)
+    /// <summary>ProcessStartInfo base para o runtime do BRLauncher (diretório de trabalho e limpeza das variáveis gerenciadas).</summary>
+    public static ProcessStartInfo NewRuntimeStart(LauncherConfig cfg)
     {
-        var psi = new ProcessStartInfo(LaunchExe(cfg) ?? "vodka.exe")
+        var psi = new ProcessStartInfo(LaunchExe(cfg) ?? RuntimeExeName)
         {
-            WorkingDirectory = cfg.VodkaRoot,
+            WorkingDirectory = cfg.RuntimeRoot,
             UseShellExecute = false,
             CreateNoWindow = true
         };
@@ -149,7 +146,7 @@ public static class GameRunner
     /// <summary>Ambiente comum a "run" e "prepare-shaders" (paths e LARP_* de lançamento).</summary>
     public static void ApplyCommon(ProcessStartInfo psi, LauncherConfig cfg)
     {
-        var root = cfg.VodkaRoot;
+        var root = cfg.RuntimeRoot;
         Set(psi, "LARP_LOG", "info");
         psi.Environment["NO_COLOR"] = "1";
         if (cfg.GameExe != null) Set(psi, "LARP_GAME_DIR", cfg.GameDir);
@@ -170,7 +167,7 @@ public static class GameRunner
         psi.Environment["LARP_NO_TEARING"] = cfg.AllowTearing ? "0" : "1";
         psi.Environment["LARP_ASYNC_COMPUTE"] = cfg.AsyncCompute ? "1" : "0";
         Set(psi, "LARP_GAME_LANGUAGE", string.IsNullOrWhiteSpace(cfg.Language) || cfg.Language.Equals("auto", StringComparison.OrdinalIgnoreCase) ? null : cfg.Language);
-        // 1ª pessoa: o override do VODKA (F7) e o First Person do Kerosene disputam a mesma câmera;
+        // 1ª pessoa: o override do runtime (F7) e o First Person do Kerosene disputam a mesma câmera;
         // o BRLauncher deixa só o do Kerosene (F12, nativo do jogo) e desliga o do runtime.
         psi.Environment["LARP_FIRST_PERSON"] = "off";
 

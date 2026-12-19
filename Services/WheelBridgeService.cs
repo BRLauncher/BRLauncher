@@ -16,7 +16,7 @@ public sealed record WheelBridgeStatus(
 
 /// <summary>
 /// Wheel Bridge original (github.com/maruyamajin/wheel-bridge, GPL-3.0-or-later, v0.6.0-beta).
-/// O BRLauncher só confere o pacote oficial e liga/desliga o .asi pelo mesmo esquema do VODKA
+/// O BRLauncher só confere o pacote oficial e liga/desliga o .asi pelo mesmo esquema do runtime upstream
 /// (.disabled). O WheelBridge.ini pertence ao mod: é ele quem lê e grava as opções pelo menu
 /// in-game (\), então o launcher nunca reescreve esse arquivo.
 /// </summary>
@@ -33,7 +33,7 @@ public static class WheelBridgeService
     private const string FolderName = "WheelBridge";
 
     public static string ModsFolder(LauncherConfig cfg) =>
-        string.IsNullOrWhiteSpace(cfg.ModsDir) ? Path.Combine(cfg.VodkaRoot, "mods") : cfg.ModsDir;
+        string.IsNullOrWhiteSpace(cfg.ModsDir) ? Path.Combine(cfg.RuntimeRoot, "mods") : cfg.ModsDir;
 
     public static WheelBridgeStatus Inspect(LauncherConfig cfg)
     {
@@ -69,7 +69,7 @@ public static class WheelBridgeService
             folderFiles);
     }
 
-    /// <summary>Liga/desliga o .asi renomeando para .disabled (o VODKA aceita .off/.disabled e ignora os dois).</summary>
+    /// <summary>Liga/desliga o .asi renomeando para .disabled (o runtime aceita .off/.disabled e ignora os dois).</summary>
     public static (bool Ok, string Error) SetEnabled(LauncherConfig cfg, bool enabled)
     {
         try

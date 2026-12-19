@@ -14,7 +14,7 @@ namespace Gta6Launcher.Services;
 public sealed record LauncherUpdateInfo(
     string CurrentVersion, string Version, string DownloadUrl, string Sha256, long Size, string Notes, string Source);
 
-/// <summary>Nova versão do runtime VODKA (release oficial) disponível.</summary>
+/// <summary>Nova versão do runtime do BRLauncher (release do upstream) disponível.</summary>
 public sealed record RuntimeUpdateInfo(
     string CurrentVersion, string Version, string DownloadUrl, string? SumsUrl, string? AssetSha256,
     long Size, string Notes, string ReleaseUrl, string Source);
@@ -23,7 +23,7 @@ public sealed record RuntimeUpdateInfo(
 public sealed record UpdateProgress(string Stage, int Percent, string Message);
 
 /// <summary>
-/// Atualizações automáticas do BRLauncher e do runtime VODKA/jogo.
+/// Atualizações automáticas do BRLauncher e do runtime/jogo.
 ///
 /// BRLauncher: lê um manifesto JSON (URL http/https ou caminho de arquivo; por padrão
 /// Atualizacoes\manifest.json ao lado do executável):
@@ -33,11 +33,12 @@ public sealed record UpdateProgress(string Stage, int Percent, string Message);
 /// o launcher fechar, faz backup do exe atual em Backups\Atualizacao-…, troca (nunca tocando em
 /// Dados\, Perfis\, Backups\, Runtime\, Atualizacoes\) e reabre o BRLauncher.
 ///
-/// Runtime VODKA: consulta a última release oficial (github.com/skuza-oss/vodka; espelho
-/// git.gtahub.st como reserva), baixa vodka-win64.zip + SHA256SUMS.txt, confere o SHA-256,
-/// extrai e copia só o núcleo do runtime sobre a pasta do VODKA com backup em Backups\VODKA-…,
-/// preservando mods (WheelBridge, ViceHook, Menyoo…), DLLs e o BRLauncherGame.exe (que é
-/// sincronizado em seguida com o novo vodka.exe).
+/// Runtime do BRLauncher: consulta a última release do upstream (GPL-3.0-or-later; créditos no
+/// README.md), baixa o pacote win64 + SHA256SUMS.txt, confere o SHA-256, extrai e aplica só o
+/// núcleo do runtime sobre Runtime\BRLauncher com backup em Backups\Runtime-…, preservando mods
+/// (WheelBridge, ViceHook, Menyoo…), DLLs e configurações. No pacote do upstream o executável
+/// vem com o nome antigo; o BRLauncher aplica como BRLauncherGame.exe e descarta o launcher e
+/// a documentação antigos, então nenhum arquivo do runtime fica com o nome "vodka".
 /// </summary>
 public static class UpdateService
 {
@@ -249,14 +250,14 @@ public static class UpdateService
     }
 
     // ------------------------------------------------------------------
-    //  Runtime VODKA (release oficial)
+    //  Runtime do BRLauncher (release do upstream, GPL-3.0-or-later)
     // ------------------------------------------------------------------
 
     public static async Task<(RuntimeUpdateInfo? Info, string? Error)> CheckRuntimeAsync(LauncherConfig cfg, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(cfg.VodkaRoot) || !File.Exists(Path.Combine(cfg.VodkaRoot, "vodka.exe")))
-            return (null, "runtime do VODKA não encontrado.");
-        var currentText = SystemInfo.VodkaVersion(cfg.VodkaRoot);
+        if (string.IsNullOrWhiteSpace(cfg.RuntimeRoot) || GameRunner.LaunchExe(cfg) is not { } runtimeExe || !File.Exists(runtimeExe))
+            return (null, "runtime do BRLauncher não encontrado.");
+        var currentText = SystemInfo.RuntimeVersion(cfg.RuntimeRoot);
         if (!TryParseVersion(currentText, out var current))
         {
             // instalações antigas não têm CHANGELOG.md nem versão no exe: trata como desconhecida e aplica a release oficial
@@ -298,7 +299,7 @@ public static class UpdateService
                         }
                     }
                 }
-                if (string.IsNullOrWhiteSpace(zipUrl)) { lastErr = "a release não tem vodka-win64.zip"; continue; }
+                if (string.IsNullOrWhiteSpace(zipUrl)) { lastErr = "a release não tem o pacote win64"; continue; }
                 if (string.IsNullOrWhiteSpace(notes)) notes = "Sem notas de versão.";
                 if (notes.Length > 1500) notes = notes[..1500] + "…";
                 return (new RuntimeUpdateInfo(
@@ -317,30 +318,30 @@ public static class UpdateService
                 lastErr = ex.Message;
             }
         }
-        return (null, "não foi possível consultar as releases do VODKA (" + (lastErr ?? "erro desconhecido") + ").");
+        return (null, "não foi possível consultar as releases do runtime (" + (lastErr ?? "erro desconhecido") + ").");
     }
 
     /// <summary>
-    /// Baixa o vodka-win64.zip oficial, confere o SHA-256 (SHA256SUMS.txt da release; digest da API
-    /// como conferência cruzada/alternativa), extrai com segurança e aplica na pasta do runtime com
-    /// backup do que for sobrescrito. Só roda com o jogo fechado; preserva mods, DLLs e configs.
+    /// Baixa o pacote win64 do upstream, confere o SHA-256 (SHA256SUMS.txt da release; digest da API
+    /// como conferência cruzada/alternativa), extrai com segurança, aplica na pasta Runtime\BRLauncher
+    /// com backup do que for sobrescrito. Só roda com o jogo fechado; preserva mods, DLLs e configs.
     /// </summary>
     public static async Task<string> UpdateRuntimeAsync(LauncherConfig cfg, RuntimeUpdateInfo info, IProgress<UpdateProgress>? progress = null, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(cfg.VodkaRoot) || !Directory.Exists(cfg.VodkaRoot))
+        if (string.IsNullOrWhiteSpace(cfg.RuntimeRoot) || !Directory.Exists(cfg.RuntimeRoot))
             throw new InvalidOperationException("Pasta do runtime não configurada.");
-        if (!File.Exists(Path.Combine(cfg.VodkaRoot, "vodka.exe")))
-            throw new InvalidOperationException("vodka.exe não encontrado na pasta do runtime.");
+        if (GameRunner.LaunchExe(cfg) is not { } runtimeExe || !File.Exists(runtimeExe))
+            throw new InvalidOperationException($"{GameRunner.RuntimeExeName} não encontrado na pasta do runtime.");
         if (GameRunner.IsRunning)
             throw new InvalidOperationException("Feche o jogo antes de atualizar o runtime.");
 
-        // 1) Hash oficial: SHA256SUMS.txt da mesma release; digest da API confere em cruz.
+        // 1) Hash do pacote oficial: SHA256SUMS.txt da mesma release; digest da API confere em cruz.
         string? expected = null;
         if (!string.IsNullOrWhiteSpace(info.SumsUrl))
         {
             var sums = await FetchTextAsync(info.SumsUrl, ct).ConfigureAwait(false);
             expected = ParseSums(sums, "vodka-win64.zip");
-            if (expected == null) throw new InvalidOperationException("SHA256SUMS.txt da release não tem o hash de vodka-win64.zip.");
+            if (expected == null) throw new InvalidOperationException("SHA256SUMS.txt da release não tem o hash do pacote win64.");
         }
         if (!string.IsNullOrWhiteSpace(info.AssetSha256))
         {
@@ -349,44 +350,71 @@ public static class UpdateService
             expected ??= info.AssetSha256;
         }
         if (expected == null)
-            throw new InvalidOperationException("A release não trouxe SHA-256 para conferir o vodka-win64.zip. Atualização abortada.");
+            throw new InvalidOperationException("A release não trouxe SHA-256 para conferir o pacote do runtime. Atualização abortada.");
 
-        // 2) Download + verificação.
+        // 2) Download + verificação. O arquivo local tem nome neutro (o nome oficial só aparece no hash).
         var work = Path.Combine(UpdatesDir, $"runtime-{info.Version}");
         Directory.CreateDirectory(work);
-        var zip = Path.Combine(work, "vodka-win64.zip");
-        await DownloadVerifiedAsync(info.DownloadUrl, zip, expected, info.Size, MaxRuntimeZipBytes, $"runtime VODKA {info.Version}", progress, ct).ConfigureAwait(false);
+        var zip = Path.Combine(work, "runtime-win64.zip");
+        await DownloadVerifiedAsync(info.DownloadUrl, zip, expected, info.Size, MaxRuntimeZipBytes, $"runtime BRLauncher {info.Version}", progress, ct).ConfigureAwait(false);
 
-        // 3) Extração segura + validação do conteúdo.
+        // 3) Extração segura + validação do conteúdo + adaptação para o layout do BRLauncher.
         var staging = Path.Combine(work, "staging");
         ExtractZipSafe(zip, staging, MaxRuntimeUnpackedBytes, 5000, "vodka.exe");
+        PrepareRuntimeStaging(staging);
 
         // 4) Aplicação com backup e rollback.
-        progress?.Report(new UpdateProgress("apply", 0, $"Aplicando runtime VODKA {info.Version}…"));
+        progress?.Report(new UpdateProgress("apply", 0, $"Aplicando runtime BRLauncher {info.Version}…"));
         ApplyRuntimeStaged(cfg, staging, info, progress, ct);
 
-        // 5) Confere a versão lida do runtime (CHANGELOG.md).
-        var now = SystemInfo.VodkaVersion(cfg.VodkaRoot);
+        // 5) Confere a versão lida do runtime (marcador BRLauncher-runtime.version / CHANGELOG).
+        var now = SystemInfo.RuntimeVersion(cfg.RuntimeRoot);
         if (!TryParseVersion(now, out var nv) || nv < ParseVersionOrZero(info.Version))
             Log($"aviso: runtime aplicado mas a versão lida continua '{now ?? "?"}'.");
         else
-            Log($"runtime VODKA atualizado: {info.Version} (lido: {now}).");
+            Log($"runtime BRLauncher atualizado: {info.Version} (lido: {now}).");
         try { Directory.Delete(staging, recursive: true); } catch { /* staging é temporário */ }
-        progress?.Report(new UpdateProgress("done", 100, $"Runtime VODKA atualizado para {now ?? info.Version}."));
+        progress?.Report(new UpdateProgress("done", 100, $"Runtime BRLauncher atualizado para {now ?? info.Version}."));
         return staging;
+    }
+
+    /// <summary>
+    /// Converte o conteúdo extraído do pacote oficial para o layout do BRLauncher: o executável
+    /// vira BRLauncherGame.exe (único exe do runtime) e launcher/documentação antigos não seguem
+    /// para a pasta publicada. O pacote oficial continua sendo conferido pelo SHA-256 original.
+    /// </summary>
+    private static void PrepareRuntimeStaging(string staging)
+    {
+        var legacyExe = Path.Combine(staging, "vodka.exe");
+        if (!File.Exists(legacyExe))
+            throw new InvalidOperationException("Pacote inválido: executável do runtime não encontrado na raiz.");
+
+        var targetExe = Path.Combine(staging, GameRunner.RuntimeExeName);
+        if (File.Exists(targetExe)) File.Delete(targetExe);
+        File.Move(legacyExe, targetExe);
+
+        foreach (var rel in new[] { "vodka-launcher.exe", "README.md", "CHANGELOG.md" })
+        {
+            var path = Path.Combine(staging, rel);
+            try { if (File.Exists(path)) File.Delete(path); } catch { }
+        }
+        foreach (var rel in new[] { "linux", "scripts" })
+        {
+            var path = Path.Combine(staging, rel);
+            try { if (Directory.Exists(path)) Directory.Delete(path, recursive: true); } catch { }
+        }
     }
 
     private static void ApplyRuntimeStaged(LauncherConfig cfg, string staging, RuntimeUpdateInfo info, IProgress<UpdateProgress>? progress, CancellationToken ct)
     {
-        var root = cfg.VodkaRoot;
+        var root = cfg.RuntimeRoot;
         var rootFull = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var stageFull = Path.GetFullPath(staging).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        var current = SystemInfo.VodkaVersion(root) ?? "0";
-        var backupDir = Path.Combine(AppPaths.BackupsDir, $"VODKA-{current}-para-{info.Version}-{DateTime.Now:yyyyMMdd-HHmmss}");
-        // arquivos que o BRLauncher nunca sobrescreve no runtime (mod de volante oficial e nossa cópia renomeada)
+        var current = SystemInfo.RuntimeVersion(root) ?? "0";
+        var backupDir = Path.Combine(AppPaths.BackupsDir, $"Runtime-{current}-para-{info.Version}-{DateTime.Now:yyyyMMdd-HHmmss}");
+        // arquivos que o BRLauncher nunca sobrescreve no runtime (mod de volante oficial)
         var protectedRel = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "BRLauncherGame.exe",
             @"mods\WheelBridge.asi",
             @"mods\WheelBridge.ini",
             "WheelBridge.ini",
@@ -421,7 +449,7 @@ public static class UpdateService
                 done.Add((dst, bk));
                 copied++;
                 if (copied % 8 == 0 || copied == files.Length)
-                    progress?.Report(new UpdateProgress("apply", (int)(copied * 100.0 / Math.Max(1, files.Length)), $"Aplicando runtime VODKA {info.Version}: {copied}/{files.Length} arquivos…"));
+                    progress?.Report(new UpdateProgress("apply", (int)(copied * 100.0 / Math.Max(1, files.Length)), $"Aplicando runtime BRLauncher {info.Version}: {copied}/{files.Length} arquivos…"));
             }
         }
         catch
@@ -443,10 +471,8 @@ public static class UpdateService
             File.WriteAllText(Path.Combine(root, "BRLauncher-runtime.version"), info.Version, new UTF8Encoding(false));
         }
         catch { /* marcador é opcional */ }
-        Log($"runtime VODKA {current} -> {info.Version}: {copied} arquivos aplicados; backup em {backupDir}");
-        // sincroniza a cópia BRLauncherGame.exe com o novo vodka.exe (processo com nome BRLauncher)
-        try { GameRunner.LaunchExe(cfg); } catch { }
-        progress?.Report(new UpdateProgress("apply", 100, $"Runtime VODKA {info.Version} aplicado."));
+        Log($"runtime BRLauncher {current} -> {info.Version}: {copied} arquivos aplicados; backup em {backupDir}");
+        progress?.Report(new UpdateProgress("apply", 100, $"Runtime BRLauncher {info.Version} aplicado."));
     }
 
     // ------------------------------------------------------------------
@@ -671,7 +697,7 @@ public static class UpdateService
         if (!TryParseVersion("v0.7.7", out var v1) || v1 != new Version(0, 7, 7, 0)) problems.Add("versão v0.7.7");
         if (!TryParseVersion(AppVersion, out _)) problems.Add("AppVersion");
         if (!TryParseVersion("1.2.0", out var a) || !TryParseVersion("v1.2.1", out var b) || b <= a) problems.Add("comparação de versões");
-        if (ParseSums("zzz  outro.zip\n" + h + "  vodka-win64.zip\n", "vodka-win64.zip") != h) problems.Add("SHA256SUMS");
+        if (ParseSums("zzz  outro.zip\n" + h + "  runtime-win64.zip\n", "runtime-win64.zip") != h) problems.Add("SHA256SUMS");
         if (NormalizeSha("sha256:" + h) != h || NormalizeSha("abc") != null) problems.Add("normalizar sha256");
         if (!IsSafeZipEntryName("BRLauncher.exe") || !IsSafeZipEntryName("pasta/arquivo.txt")) problems.Add("zip válido");
         if (IsSafeZipEntryName("../fora.exe") || IsSafeZipEntryName("/abs.exe") || IsSafeZipEntryName("C:/x.exe") || IsSafeZipEntryName("a/../../b")) problems.Add("zip inválido aceito");

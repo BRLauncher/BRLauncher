@@ -7,9 +7,7 @@ namespace Gta6Launcher.Services;
 
 public static class LogReader
 {
-    public static string LogPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-        "app.skuza.vodka", "logs", "launcher.log");
+    public static string LogPath => Path.Combine(AppPaths.RoamingDir, "logs", "launcher.log");
 
     private static readonly Regex Ansi = new("\u001B\\[[0-9;]*[A-Za-z]", RegexOptions.Compiled);
     private static readonly Regex FpsRx = new(@"([0-9]+(?:\.[0-9]+)?) fps, ([0-9]+(?:\.[0-9]+)?) ms/frame", RegexOptions.Compiled);

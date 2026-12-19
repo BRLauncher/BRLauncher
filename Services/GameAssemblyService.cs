@@ -8,7 +8,7 @@ namespace Gta6Launcher.Services;
 /// <summary>
 /// Junta a build do jogo com a pasta do executável (ex.: early_xmas) antes de abrir o jogo.
 ///
-/// O runtime VODKA exige que game_scarlett_master.exe fique na MESMA pasta dos dados (.rpf) do
+/// O runtime do BRLauncher exige que game_scarlett_master.exe fique na MESMA pasta dos dados (.rpf) do
 /// jogo (é o que o launcher oficial chama de "pasta do jogo" / GameFolder). O pacote early_xmas
 /// traz o executável e os .pad; a build traz os .rpf. Esta classe:
 ///   1) resolve a pasta de dados dentro da build escolhida (ex.: pasta hJ0lo... -> gta vli
@@ -19,7 +19,7 @@ namespace Gta6Launcher.Services;
 ///      nem tocados; arquivos diferentes ou ausentes são copiados depois de guardar a versão
 ///      antiga em Backups\Jogo_&lt;datahora&gt;\ e conferir o SHA-256 do destino.
 ///
-/// Nada é apagado. vodka.exe, BRLauncherGame.exe e WheelBridge.ini nunca são alterados.
+/// Nada é apagado. BRLauncherGame.exe e WheelBridge.ini nunca são alterados.
 /// </summary>
 public static class GameAssemblyService
 {
@@ -167,7 +167,7 @@ public static class GameAssemblyService
     // ------------------------------------------------------------------
 
     /// <summary>
-    /// Garante que a pasta do jogo pode ser executada pelo runtime VODKA: resolve a build,
+    /// Garante que a pasta do jogo pode ser executada pelo runtime do BRLauncher: resolve a build,
     /// junta a pasta do executável (se houver uma configurada/detectada) e atualiza cfg.GameDir
     /// (pasta efetiva do jogo) e cfg.ExecPackDir (pasta do executável usada). Não salva o config.
     /// </summary>

@@ -72,7 +72,7 @@ public sealed record TuneRecommendation(
 /// <summary>Lê o hardware real do PC (GPU, VRAM, RAM, CPU, tela, pagefile, HAGS).</summary>
 public static class HardwareScanner
 {
-    public static HardwareProfile Scan(string vodkaRoot, IProgress<string>? progress = null)
+    public static HardwareProfile Scan(string runtimeRoot, IProgress<string>? progress = null)
     {
         var h = new HardwareProfile();
 
@@ -102,7 +102,7 @@ public static class HardwareScanner
         }
         h.RefreshHz = hz;
 
-        h.NrModelInstalled = SystemInfo.NeuralModelInstalled(vodkaRoot);
+        h.NrModelInstalled = SystemInfo.NeuralModelInstalled(runtimeRoot);
 
         progress?.Report("Calculando o melhor perfil...");
         Thread.Sleep(240);
@@ -281,7 +281,7 @@ public static class HardwareAdvisor
         if (h.Hags == false)
             notes.Add("HAGS desativado: ative em Configurações do Windows > Gráficos");
         if (nvidia && !h.NrModelInstalled)
-            notes.Add("modelo DLSS 5 (NR) ausente na pasta do VODKA");
+            notes.Add("modelo DLSS 5 (NR) ausente na pasta do runtime do BRLauncher");
         if (h.RamGb < 15.5)
             notes.Add("RAM abaixo de 16 GB: feche programas em segundo plano");
         if (h.VramGb < 8.0)

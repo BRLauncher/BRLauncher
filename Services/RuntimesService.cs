@@ -24,13 +24,14 @@ public sealed class RuntimeComponent
 public sealed record RuntimeStatus(RuntimeComponent Component, RuntimeState State, int OkCount, string Detail);
 
 /// <summary>
-/// Componentes de runtime do VODKA (mesmo manifesto de scripts/get-runtimes.ps1, GPL-3.0, skuza-oss/vodka).
-/// Verifica por SHA-256 e instala/repara com o script oficial embutido no BRLauncher.
+/// Componentes do runtime do BRLauncher (mesmo manifesto de scripts/get-runtimes.ps1 do upstream,
+/// GPL-3.0-or-later; créditos no README.md). Verifica por SHA-256 e instala/repara com o script
+/// embutido no BRLauncher.
 /// </summary>
 public static class RuntimesService
 {
     public static string ScriptPath => Path.Combine(AppPaths.DataDir, "get-runtimes.ps1");
-    public static string LicensePath => Path.Combine(AppPaths.DataDir, "VODKA-LICENSE.txt");
+    public static string LicensePath => Path.Combine(AppPaths.DataDir, "Runtime-LICENSE.txt");
 
     private static RuntimeFile F(string n, string h) => new(n, h);
 
@@ -102,7 +103,15 @@ public static class RuntimesService
     {
         Directory.CreateDirectory(AppPaths.DataDir);
         Extract("get-runtimes.ps1", ScriptPath);
-        Extract("VODKA-LICENSE.txt", LicensePath);
+        Extract("Runtime-LICENSE.txt", LicensePath);
+
+        // remove o nome antigo da licença (Dados\VODKA-LICENSE.txt) de instalações anteriores
+        try
+        {
+            var legacy = Path.Combine(AppPaths.DataDir, LegacyMigrationService.LegacyLicenseName);
+            if (File.Exists(legacy)) File.Delete(legacy);
+        }
+        catch { /* se estiver em uso, fica para a próxima abertura */ }
     }
 
     private static void Extract(string suffix, string target)
@@ -130,7 +139,7 @@ public static class RuntimesService
         {
             foreach (var c in Components)
             {
-                results.Add(new RuntimeStatus(c, RuntimeState.Missing, 0, "Pasta do VODKA não configurada."));
+                results.Add(new RuntimeStatus(c, RuntimeState.Missing, 0, "Pasta do runtime não configurada."));
                 progress?.Report(c.Id);
             }
             return results;

@@ -14,7 +14,7 @@ public enum CheckStatus { Ok, Warn, Bad, Info }
 public sealed record SetupCheck(string Id, string Title, string Detail, CheckStatus Status, string? FixLabel = null, bool NeedsAdmin = false);
 
 /// <summary>
-/// "PC Setup": os mesmos checks de pcsetup.rs / platform/windows/checks.rs do VODKA (GPL-3.0, skuza-oss/vodka),
+/// "PC Setup": os mesmos checks de pcsetup.rs / platform/windows/checks.rs do runtime upstream (GPL-3.0-or-later; créditos no README.md),
 /// com correção aplicável quando dá para fazer isso com segurança, mais a preparação offline de shaders.
 /// </summary>
 public static class PcSetupService
@@ -43,7 +43,7 @@ public static class PcSetupService
         var gpu = SystemInfo.QueryGpu();
         var nvidia = gpu != null && gpu.Name.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase);
         var vram = gpu?.TotalGb ?? 0;
-        var root = cfg.VodkaRoot;
+        var root = cfg.RuntimeRoot;
         var exe = GameRunner.LaunchExe(cfg);
         var hasExe = exe != null && File.Exists(exe);
 
@@ -57,7 +57,7 @@ public static class PcSetupService
             checks.Add(new("driver", "Driver NVIDIA", $"Driver {gpu.Driver}", nvidia ? CheckStatus.Ok : CheckStatus.Info));
 
         progress?.Invoke(16, "Verificando preset de VRAM e pagefile do Windows...");
-        // Preset por VRAM (recommended_preset do VODKA)
+        // Preset por VRAM (recommended_preset do runtime)
         if (gpu != null && vram > 0 && vram < 11)
         {
             var wantTex = vram < 7 ? "1 level down" : null;
@@ -180,9 +180,9 @@ public static class PcSetupService
 
     private static SetupCheck ShaderReplaceCheck(string root)
     {
-        if (string.IsNullOrWhiteSpace(root)) return new("shaders", "Shaders substituídos (shader-replace)", "Pasta do VODKA não configurada.", CheckStatus.Info);
+        if (string.IsNullOrWhiteSpace(root)) return new("shaders", "Shaders substituídos (shader-replace)", "Pasta do runtime do BRLauncher não configurada.", CheckStatus.Info);
         var dir = Path.Combine(root, "shader-replace");
-        if (!Directory.Exists(dir)) return new("shaders", "Shaders substituídos (shader-replace)", "Pasta shader-replace ausente ao lado do vodka.exe: extraia o arquivo vodka-win64.zip completo.", CheckStatus.Bad);
+        if (!Directory.Exists(dir)) return new("shaders", "Shaders substituídos (shader-replace)", "Pasta shader-replace ausente ao lado do BRLauncherGame.exe: reinstale o pacote completo do runtime.", CheckStatus.Bad);
         try
         {
             int release = 0, foreign = 0;
@@ -238,22 +238,18 @@ public static class PcSetupService
                 case "nvprofile":
                 {
                     var exe = GameRunner.LaunchExe(cfg);
-                    if (exe == null || !File.Exists(exe)) return (false, "vodka.exe não encontrado.");
-                    var r = RunElevatedScript($"Start-Process -FilePath '{Q(exe)}' -ArgumentList 'nvprofile' -WorkingDirectory '{Q(cfg.VodkaRoot)}' -Verb RunAs -Wait");
-                    var code = ProbeNvProfile(cfg.VodkaRoot, exe);
+                    if (exe == null || !File.Exists(exe)) return (false, "BRLauncherGame.exe não encontrado.");
+                    var r = RunElevatedScript($"Start-Process -FilePath '{Q(exe)}' -ArgumentList 'nvprofile' -WorkingDirectory '{Q(cfg.RuntimeRoot)}' -Verb RunAs -Wait");
+                    var code = ProbeNvProfile(cfg.RuntimeRoot, exe);
                     return code == 0 ? (true, "Perfil NVIDIA aplicado.") : (!r.Ok ? (false, "Cancelado ou falhou (UAC).") : (false, "O perfil NVIDIA ainda não está aplicado."));
                 }
                 case "gpupref":
                 {
                     var exe = GameRunner.LaunchExe(cfg);
-                    if (exe == null || !File.Exists(exe)) return (false, "vodka.exe não encontrado.");
+                    if (exe == null || !File.Exists(exe)) return (false, "BRLauncherGame.exe não encontrado.");
                     var value = HighPerformanceValue(ReadGpuPref(exe));
                     using var key = Registry.CurrentUser.CreateSubKey(GpuPrefsKey, writable: true);
                     key.SetValue(exe, value, RegistryValueKind.String);
-                    // mantém também o vodka.exe original configurado, caso o jogo rode por ele em algum fallback
-                    var original = GameRunner.VodkaExe(cfg);
-                    if (!string.IsNullOrWhiteSpace(original) && !string.Equals(original, exe, StringComparison.OrdinalIgnoreCase))
-                        key.SetValue(original, value, RegistryValueKind.String);
                     return (true, "BRLauncherGame.exe agora usa a GPU de alto desempenho.");
                 }
                 case "preset":
@@ -282,8 +278,9 @@ public static class PcSetupService
     // ------------------------------------------------------------------
     public static ShaderPrepRun StartShaderPrep(LauncherConfig cfg, string mode, Action<string> onLine, Action<bool, string, bool> onDone)
     {
-        if (string.IsNullOrWhiteSpace(cfg.VodkaRoot) || !File.Exists(Path.Combine(cfg.VodkaRoot, "vodka.exe")))
-            throw new InvalidOperationException("vodka.exe não encontrado.");
+        var runtimeExe = GameRunner.LaunchExe(cfg);
+        if (string.IsNullOrWhiteSpace(cfg.RuntimeRoot) || runtimeExe == null || !File.Exists(runtimeExe))
+            throw new InvalidOperationException("BRLauncherGame.exe não encontrado.");
         var assembly = GameAssemblyService.EnsureReady(cfg);
         if (!assembly.Ok) throw new InvalidOperationException(assembly.Message);
         if (cfg.GameExe == null) throw new InvalidOperationException("Executável do jogo não encontrado.");
@@ -294,9 +291,9 @@ public static class PcSetupService
         return new ShaderPrepRun(cfg, mode, onLine, onDone);
     }
 
-    internal static Process StartVodka(LauncherConfig cfg, string sub, string gameDir, string mode)
+    internal static Process StartRuntime(LauncherConfig cfg, string sub, string gameDir, string mode)
     {
-        var psi = GameRunner.NewVodkaStart(cfg);
+        var psi = GameRunner.NewRuntimeStart(cfg);
         GameRunner.ApplyCommon(psi, cfg);
         psi.RedirectStandardOutput = true;
         psi.RedirectStandardError = true;
@@ -434,7 +431,7 @@ public sealed class ShaderPrepRun
         try
         {
             _onLine($"> BRLauncherGame.exe prepare-shaders \"{_cfg.GameDir}\" ({ModeLabel(_mode)})");
-            _proc = PcSetupService.StartVodka(_cfg, "prepare-shaders", _cfg.GameDir, _mode);
+            _proc = PcSetupService.StartRuntime(_cfg, "prepare-shaders", _cfg.GameDir, _mode);
             Hook(_proc, fallbackAllowed: _mode != "balanced");
         }
         catch (Exception ex)
@@ -449,7 +446,7 @@ public sealed class ShaderPrepRun
         {
             _compat = true;
             _onLine("> Esta versão do runtime não conhece prepare-shaders: usando o modo de compatibilidade (translate).");
-            _proc = PcSetupService.StartVodka(_cfg, "translate", _cfg.GameDir, _mode);
+            _proc = PcSetupService.StartRuntime(_cfg, "translate", _cfg.GameDir, _mode);
             Hook(_proc, fallbackAllowed: false);
         }
         catch (Exception ex)

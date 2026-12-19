@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>BRLauncher</AssemblyName>
     <RootNamespace>Gta6Launcher</RootNamespace>
-    <Version>1.5.0</Version>
+    <Version>1.6.0</Version>
     <AssemblyTitle>GTA VI — BRLauncher</AssemblyTitle>
     <Product>GTA VI Launcher</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -29,7 +29,7 @@
     <Resource Include="Fonts\Orbitron-Bold.ttf" />
     <Resource Include="Fonts\Orbitron-Black.ttf" />
     <EmbeddedResource Include="Resources\get-runtimes.ps1" />
-    <EmbeddedResource Include="Resources\VODKA-LICENSE.txt" />
+    <EmbeddedResource Include="Resources\Runtime-LICENSE.txt" />
     <None Update="LEIA-ME.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <None Update="Atualizacoes\manifest.exemplo.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Update="Atualizacoes\LEIA.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

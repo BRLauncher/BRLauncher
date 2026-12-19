@@ -240,20 +240,31 @@ public static class SystemInfo
         catch { return null; }
     }
 
-    public static bool NeuralModelInstalled(string vodkaRoot) =>
-        !string.IsNullOrWhiteSpace(vodkaRoot) &&
-        File.Exists(Path.Combine(vodkaRoot, "dlss", "nvngx_dlssnr.dll"));
+    public static bool NeuralModelInstalled(string runtimeRoot) =>
+        !string.IsNullOrWhiteSpace(runtimeRoot) &&
+        File.Exists(Path.Combine(runtimeRoot, "dlss", "nvngx_dlssnr.dll"));
 
-    public static string? VodkaVersion(string vodkaRoot)
+    /// <summary>Versão do runtime do BRLauncher: marcador BRLauncher-runtime.version, recursos do exe ou CHANGELOG (legado).</summary>
+    public static string? RuntimeVersion(string runtimeRoot)
     {
         try
         {
-            var exe = Path.Combine(vodkaRoot, "vodka.exe");
+            if (string.IsNullOrWhiteSpace(runtimeRoot)) return null;
+            var exe = Path.Combine(runtimeRoot, GameRunner.RuntimeExeName);
+            if (!File.Exists(exe)) exe = Path.Combine(runtimeRoot, LegacyMigrationService.LegacyExeName);
             if (!File.Exists(exe)) return null;
+
+            var marker = Path.Combine(runtimeRoot, "BRLauncher-runtime.version");
+            if (File.Exists(marker))
+            {
+                var text = File.ReadAllText(marker).Trim();
+                if (text.Length is > 0 and <= 24) return text;
+            }
+
             var v = FileVersionInfo.GetVersionInfo(exe);
             if (!string.IsNullOrWhiteSpace(v.FileVersion)) return v.FileVersion;
 
-            var changelog = Path.Combine(vodkaRoot, "CHANGELOG.md");
+            var changelog = Path.Combine(runtimeRoot, "CHANGELOG.md");
             if (File.Exists(changelog))
             {
                 foreach (var line in File.ReadLines(changelog).Take(40))
@@ -262,13 +273,6 @@ public static class SystemInfo
                     var m = System.Text.RegularExpressions.Regex.Match(line, @"(\d+\.\d+\.\d+)");
                     if (m.Success) return m.Groups[1].Value;
                 }
-            }
-
-            var marker = Path.Combine(vodkaRoot, "BRLauncher-runtime.version");
-            if (File.Exists(marker))
-            {
-                var text = File.ReadAllText(marker).Trim();
-                if (text.Length is > 0 and <= 24) return text;
             }
             return null;
         }

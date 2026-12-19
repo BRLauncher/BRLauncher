@@ -437,7 +437,7 @@
                                             </Button>
                                             <StackPanel Margin="8,0,0,0" VerticalAlignment="Center">
                                                 <Button x:Name="HomeUpdateButton" Style="{StaticResource HomeMiniButton}" Width="138" Height="28"
-                                                        Click="HomeUpdate_Click" ToolTip="Verificar atualizações do BRLauncher e do runtime VODKA">
+                                                        Click="HomeUpdate_Click" ToolTip="Verificar atualizações do BRLauncher e do runtime BRLauncher">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="11" VerticalAlignment="Center" />
                                                         <TextBlock x:Name="HomeUpdateLabel" Text="ATUALIZAR" FontSize="10" FontWeight="Bold"
@@ -772,9 +772,9 @@
                                                 <ColumnDefinition Width="*" />
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
-                                            <Ellipse x:Name="ChkVodkaDot" Width="8" Height="8" Fill="#3A2F66" VerticalAlignment="Center" />
+                                            <Ellipse x:Name="ChkRuntimeDot" Width="8" Height="8" Fill="#3A2F66" VerticalAlignment="Center" />
                                             <TextBlock Grid.Column="1" Text="MOTOR" FontSize="11.5" VerticalAlignment="Center" />
-                                            <TextBlock x:Name="ChkVodkaText" Grid.Column="2" Text="—" FontFamily="Consolas" FontSize="9.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="ChkRuntimeText" Grid.Column="2" Text="—" FontFamily="Consolas" FontSize="9.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
                                         </Grid>
                                         <Grid>
                                             <Grid.ColumnDefinitions>
@@ -1466,10 +1466,10 @@
                                                Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
                                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                         <Button Style="{StaticResource GhostButton}" Content="Compilar mods e gerar zips" Click="ModsLibraryCompile_Click" />
-                                        <Button Style="{StaticResource GhostButton}" Content="Importar mods do VODKA" Margin="8,0,0,0" Click="ModsLibraryImport_Click" />
+                                        <Button Style="{StaticResource GhostButton}" Content="Importar mods do runtime" Margin="8,0,0,0" Click="ModsLibraryImport_Click" />
                                         <Button Style="{StaticResource GhostButton}" Content="Abrir pasta Mods" Margin="8,0,0,0" Click="ModsLibraryOpen_Click" />
                                     </StackPanel>
-                                    <TextBlock Text="Pasta BRLauncher\Mods: Fontes\ (código-fonte), Prontos\ (mods prontos copiados do VODKA), Compilados\ (resultado do build com build-info.json) e Pacotes\ (.zip + SHA256SUMS.txt). O runtime VODKA é só lido: nada é instalado nem alterado lá."
+                                    <TextBlock Text="Pasta BRLauncher\Mods: Fontes\ (código-fonte), Prontos\ (mods prontos copiados do runtime), Compilados\ (resultado do build com build-info.json) e Pacotes\ (.zip + SHA256SUMS.txt). O runtime BRLauncher é só lido: nada é instalado nem alterado lá."
                                                Style="{StaticResource RowHint}" Margin="0,8,0,0" TextWrapping="Wrap" />
                                 </StackPanel>
                             </ContentControl>
@@ -2092,10 +2092,10 @@
                                                 Content="Juntar pastas agora" Margin="8,0,0,0" Click="AssembleGame_Click" />
                                     </Grid>
                                     <TextBlock Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                               Text="Junto a build com o pacote do executável (early_xmas) antes de abrir: o runtime VODKA exige game_scarlett_master.exe e os .pad na mesma pasta dos .rpf. Arquivos idênticos não são copiados; os substituídos ficam em Backups\Jogo_&lt;datahora&gt;\. Vazio = detectar sozinho (ex.: Downloads\early_xmas)." />
+                                               Text="Junto a build com o pacote do executável (early_xmas) antes de abrir: o runtime BRLauncher exige game_scarlett_master.exe e os .pad na mesma pasta dos .rpf. Arquivos idênticos não são copiados; os substituídos ficam em Backups\Jogo_&lt;datahora&gt;\. Vazio = detectar sozinho (ex.: Downloads\early_xmas)." />
                                     <TextBlock x:Name="AssembleStatus" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,4,0,0" Text="" />
                                     <TextBlock Text="Pasta do motor" Style="{StaticResource RowLabel}" Margin="0,12,0,5" />
-                                    <TextBox x:Name="VodkaRootBox" Style="{StaticResource DarkTextBox}" />
+                                    <TextBox x:Name="RuntimeRootBox" Style="{StaticResource DarkTextBox}" />
                                     <TextBlock Text="Pasta de dados (LARP_DATA_DIR)" Style="{StaticResource RowLabel}" Margin="0,12,0,5" />
                                     <TextBox x:Name="DataDirBox" Style="{StaticResource DarkTextBox}" />
                                     <TextBlock Text="Pasta de cache (LARP_CACHE_DIR)" Style="{StaticResource RowLabel}" Margin="0,12,0,5" />
@@ -2188,7 +2188,7 @@
                                         <TextBlock Text="ATUALIZAÇÕES AUTOMÁTICAS" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                     </StackPanel>
                                     <TextBlock x:Name="UpdatesVersionText" Style="{StaticResource RowLabel}" Margin="0,12,0,5"
-                                               Text="BRLauncher · Runtime VODKA" />
+                                               Text="BRLauncher · Runtime BRLauncher" />
                                     <TextBlock Style="{StaticResource RowHint}" TextWrapping="Wrap"
                                                Text="Manifesto do BRLauncher: URL http/https, caminho de arquivo ou API de releases (ex.: api.github.com/repos/DONO/REPO/releases/latest). Vazio = Atualizacoes\manifest.json ao lado do executável." />
                                     <Grid Margin="0,6,0,0">
@@ -2208,13 +2208,13 @@
                                         <CheckBox x:Name="AutoCheckUpdatesSwitch" Style="{StaticResource Switch}"
                                                   Content="Verificar ao abrir e a cada 6 horas" Checked="UpdateOption_Changed" Unchecked="UpdateOption_Changed" />
                                         <CheckBox x:Name="AutoRuntimeUpdatesSwitch" Grid.Column="1" Style="{StaticResource Switch}"
-                                                  Content="Instalar runtime VODKA sozinho" Checked="UpdateOption_Changed" Unchecked="UpdateOption_Changed" />
+                                                  Content="Instalar runtime BRLauncher sozinho" Checked="UpdateOption_Changed" Unchecked="UpdateOption_Changed" />
                                     </Grid>
                                     <CheckBox x:Name="AutoLauncherUpdatesSwitch" Style="{StaticResource Switch}" Margin="0,10,0,0"
                                               Content="Instalar BRLauncher sozinho ao abrir (fecha, troca com backup e reabre)"
                                               Checked="UpdateOption_Changed" Unchecked="UpdateOption_Changed" />
                                     <TextBlock x:Name="UpdateStatus" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,12,0,0"
-                                               Text="Clique em Verificar agora para procurar atualizações do BRLauncher e do runtime VODKA." />
+                                               Text="Clique em Verificar agora para procurar atualizações do BRLauncher e do runtime BRLauncher." />
                                     <ProgressBar x:Name="UpdateProgress" Style="{StaticResource Bar}" Margin="0,8,0,0"
                                                  Minimum="0" Maximum="100" Value="0" Visibility="Collapsed" />
                                     <TextBlock x:Name="UpdateNotes" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,8,0,0"
@@ -2222,7 +2222,7 @@
                                     <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                         <Button x:Name="InstallLauncherButton" Style="{StaticResource PrimaryButton}"
                                                 Content="Baixar e instalar BRLauncher" Click="InstallLauncherUpdate_Click" IsEnabled="False" />
-                                        <Button x:Name="UpdateRuntimeButton" Style="{StaticResource GhostButton}" Content="Atualizar runtime VODKA"
+                                        <Button x:Name="UpdateRuntimeButton" Style="{StaticResource GhostButton}" Content="Atualizar runtime BRLauncher"
                                                 Margin="8,0,0,0" Click="UpdateRuntime_Click" IsEnabled="False" />
                                         <Button Style="{StaticResource GhostButton}" Content="Abrir pasta de atualizações"
                                                 Margin="8,0,0,0" Click="OpenUpdatesFolder_Click" />
@@ -2233,7 +2233,7 @@
                             <Border Style="{StaticResource Card}" Padding="16,14" CornerRadius="10">
                                 <StackPanel Orientation="Horizontal">
                                     <Button Style="{StaticResource PrimaryButton}" Content="Salvar configurações" Width="196" Click="SaveConfig_Click" />
-                                    <Button Style="{StaticResource GhostButton}" Content="Detectar motor" Margin="8,0,0,0" Click="DetectVodka_Click" />
+                                    <Button Style="{StaticResource GhostButton}" Content="Detectar motor" Margin="8,0,0,0" Click="DetectRuntime_Click" />
                                     <Button Style="{StaticResource GhostButton}" Content="Abrir pasta do jogo" Margin="8,0,0,0" Click="OpenGameFolder_Click" />
                                     <TextBlock x:Name="ConfigStatus" Text="" FontFamily="Consolas" FontSize="10.5"
                                                Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="14,0,0,0" />
@@ -2287,7 +2287,7 @@
                     <TextBlock.RenderTransform><ScaleTransform ScaleX="0.82" ScaleY="0.82" /></TextBlock.RenderTransform>
                 </TextBlock>
                 <TextBlock x:Name="IntroSubtitle" Text="GTA VI · VICE CITY" FontFamily="Consolas" FontSize="13" Foreground="#FFB7D9" HorizontalAlignment="Center" Margin="0,8,0,0" />
-                <TextBlock x:Name="IntroStatus" Text="INITIALIZING NEURAL RUNTIME // 1.4" FontFamily="Consolas" FontSize="10" Foreground="#8FEBFF" HorizontalAlignment="Center" Margin="0,24,0,0" />
+                <TextBlock x:Name="IntroStatus" Text="INITIALIZING NEURAL RUNTIME // 1.6" FontFamily="Consolas" FontSize="10" Foreground="#8FEBFF" HorizontalAlignment="Center" Margin="0,24,0,0" />
                 <Border x:Name="IntroLine" Width="260" Height="2" Background="{StaticResource AccentGradient}" HorizontalAlignment="Center" Margin="0,14,0,0" Opacity="0.2" />
             </StackPanel>
         </Grid>

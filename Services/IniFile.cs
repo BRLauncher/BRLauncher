@@ -2,7 +2,7 @@ using System.IO;
 
 namespace Gta6Launcher.Services;
 
-/// <summary>Lê e escreve o settings.ini do VODKA preservando linhas desconhecidas.</summary>
+/// <summary>Lê e escreve o settings.ini do runtime do BRLauncher preservando linhas desconhecidas.</summary>
 public sealed class IniFile
 {
     public string Path { get; }

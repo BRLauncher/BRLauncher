@@ -10,7 +10,7 @@ public static class ModsService
 {
  private static readonly string[] NativeExts={".dll",".asi"};
  private static readonly HashSet<string> Reserved=new(StringComparer.OrdinalIgnoreCase){"xinput1_4.dll"};
- public static string? MainFolder(LauncherConfig c)=>string.IsNullOrWhiteSpace(c.VodkaRoot)?null:Path.Combine(c.VodkaRoot,"mods");
+ public static string? MainFolder(LauncherConfig c)=>string.IsNullOrWhiteSpace(c.RuntimeRoot)?null:Path.Combine(c.RuntimeRoot,"mods");
  public static string? ExtraFolder(LauncherConfig c)=>string.IsNullOrWhiteSpace(c.ModsDir)||!Directory.Exists(c.ModsDir)?null:c.ModsDir;
  public static string ProfilesFolder=>Path.Combine(AppPaths.DataDir,"ModProfiles");
  public static List<ModEntry> Scan(LauncherConfig c){var list=new List<ModEntry>();var dirs=new[]{MainFolder(c),ExtraFolder(c)}.Where(x=>x!=null&&Directory.Exists(x)).Select(x=>x!).Distinct(StringComparer.OrdinalIgnoreCase);foreach(var d in dirs){IEnumerable<string> fs;try{fs=Directory.GetFiles(d,"*",SearchOption.TopDirectoryOnly);}catch{continue;}foreach(var f in fs){var n=Path.GetFileName(f);if(Reserved.Contains(n))continue;var(logical,on)=LoadedName(n);if(KindOf(logical)==null)continue;long z=0;try{z=new FileInfo(f).Length;}catch{}list.Add(new(logical,f,d,on,z,false));}}foreach(var g in list.Where(x=>x.Enabled).GroupBy(x=>x.Name,StringComparer.OrdinalIgnoreCase).Where(x=>x.Count()>1))for(int i=0;i<list.Count;i++)if(g.Any(x=>ReferenceEquals(x,list[i])))list[i]=list[i]with{Conflict=true};return list.OrderBy(x=>x.Folder).ThenByDescending(x=>x.Enabled).ThenBy(x=>x.Name).ToList();}
