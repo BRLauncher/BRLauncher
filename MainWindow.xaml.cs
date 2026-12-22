@@ -181,7 +181,7 @@ public partial class MainWindow : Window
             IntroLogo.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(0.82, 1.0, TimeSpan.FromMilliseconds(900)) { EasingFunction = ease });
             IntroLogo.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(0.82, 1.0, TimeSpan.FromMilliseconds(900)) { EasingFunction = ease });
             IntroSubtitle.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(700)) { BeginTime = TimeSpan.FromMilliseconds(300), EasingFunction = ease });
-            IntroStatus.Text = "LOADING VICE CITY RENDER PATH // 1.6";
+            IntroStatus.Text = "LOADING VICE CITY RENDER PATH // 1.7";
             IntroLine.BeginAnimation(WidthProperty, new System.Windows.Media.Animation.DoubleAnimation(20, 360, TimeSpan.FromMilliseconds(1100)) { BeginTime = TimeSpan.FromMilliseconds(250), EasingFunction = ease });
             await Task.Delay(2100);
             var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(520)) { EasingFunction = ease };
@@ -279,6 +279,19 @@ public partial class MainWindow : Window
             log.AppendLine($"camera: {(tok ? "OK" : "FALHA")} ({tdetail})");
         }
         catch (Exception ex) { log.AppendLine("camera: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
+            var exe = GameRunner.LaunchExe(_cfg);
+            var custom = GameRunner.HasCustomOverlay(_cfg.RuntimeRoot);
+            var brand = System.Text.Encoding.UTF8.GetBytes("BR LAUNCHER");
+            var exeHasBrand = exe != null && File.Exists(exe) &&
+                              File.ReadAllBytes(exe).AsSpan().IndexOf(brand) >= 0;
+            var specOk = GameRunner.OverlayThemeSpec.Contains("accent=#ff2e9a", StringComparison.Ordinal) &&
+                         GameRunner.OverlayThemeSpec.Contains("bg=#05030f", StringComparison.Ordinal);
+            var ok = custom && exeHasBrand && specOk;
+            log.AppendLine($"overlay: {(ok ? "OK" : "FALHA")} (marca própria={custom}, binário com BR LAUNCHER={exeHasBrand}, cores do BRLauncher no F9/F10={specOk})");
+        }
+        catch (Exception ex) { log.AppendLine("overlay: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try
         {
             var (jok, jdetail) = GameAssemblyService.SelfTest(_cfg);

@@ -23,6 +23,42 @@ public static class GameRunner
     /// <summary>Título da janela do jogo na barra de tarefas / Alt+Tab.</summary>
     public const string WindowTitle = "BRLauncher";
 
+    /// <summary>Marca o runtime próprio do BRLauncher (overlay F9/F10 com logotipo e cores do BRLauncher).</summary>
+    public const string RuntimeBrandMarker = "BRLauncher-runtime.brand";
+
+    /// <summary>Conteúdo do marcador de runtime próprio; a atualização do upstream não sobrescreve esse runtime.</summary>
+    public const string RuntimeBrandValue = "brlauncher-overlay";
+
+    /// <summary>
+    /// Paleta do overlay F9/F10 com as cores do BRLauncher (Theme\Styles.xaml): fundo #05030F,
+    /// superfícies #0B0720/#120C2D/#1A123F, borda #2A2060, texto #F5F3FF, apoio #8F88BE,
+    /// destaque rosa neon #FF2E9A, bom #3BE08F, aviso #FFC24B e erro #FF4D7D.
+    /// </summary>
+    public const string OverlayThemeSpec =
+        "brlauncher;bg=#05030f;bg-elevated=#0b0720;surface=#120c2d;surface-hover=#1a123f;" +
+        "border=#1f1848;border-strong=#2a2060;fg=#f5f3ff;fg-muted=#8f88be;fg-subtle=#6a6396;" +
+        "accent=#ff2e9a;accent-fg=#05030f;ok=#3be08f;warn=#ffc24b;danger=#ff4d7d";
+
+    /// <summary>O runtime instalado tem o overlay/marca próprios do BRLauncher?</summary>
+    public static bool HasCustomOverlay(string? runtimeRoot)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(runtimeRoot)) return false;
+            var marker = Path.Combine(runtimeRoot, RuntimeBrandMarker);
+            return File.Exists(marker) &&
+                   File.ReadAllText(marker).Trim().Equals(RuntimeBrandValue, StringComparison.OrdinalIgnoreCase);
+        }
+        catch { return false; }
+    }
+
+    /// <summary>Grava o marcador de runtime com overlay/marca próprios (mantém o arquivo pequeno e sem BOM).</summary>
+    public static void MarkCustomOverlay(string runtimeRoot)
+    {
+        if (string.IsNullOrWhiteSpace(runtimeRoot) || !Directory.Exists(runtimeRoot)) return;
+        File.WriteAllText(Path.Combine(runtimeRoot, RuntimeBrandMarker), RuntimeBrandValue + "\n", new System.Text.UTF8Encoding(false));
+    }
+
     private static readonly string[] ProcessNames = { GameProcessName, "game_scarlett_master" };
 
     /// <summary>Variáveis controladas pelo BRLauncher: limpas antes de cada lançamento (is_managed_larp_env do runtime).</summary>
@@ -35,7 +71,7 @@ public static class GameRunner
         "LARP_DSTORAGE_CACHE_GB", "LARP_VSYNC", "LARP_NO_TEARING", "LARP_ASYNC_COMPUTE", "LARP_ULTRAWIDE", "LARP_RT",
         "LARP_RESOLUTION", "LARP_DATA_DIR", "LARP_CACHE_DIR", "LARP_GAME_DIR", "LARP_GAME_LANGUAGE", "LARP_LOG",
         "LARP_DLSS_PATH", "LARP_STREAMLINE_DIR", "LARP_FSR_PATH", "LARP_XESS_PATH", "LARP_SHADER_REPLACE",
-        "LARP_FIRST_PERSON"
+        "LARP_FIRST_PERSON", "LARP_OVERLAY_THEME"
     };
 
     public static bool IsRunning => ProcessNames.Any(n =>
@@ -148,6 +184,8 @@ public static class GameRunner
     {
         var root = cfg.RuntimeRoot;
         Set(psi, "LARP_LOG", "info");
+        // Overlay F9/F10 sempre com as cores do BRLauncher (funciona também se o runtime for o oficial).
+        psi.Environment["LARP_OVERLAY_THEME"] = OverlayThemeSpec;
         psi.Environment["NO_COLOR"] = "1";
         if (cfg.GameExe != null) Set(psi, "LARP_GAME_DIR", cfg.GameDir);
         Set(psi, "LARP_DATA_DIR", cfg.DataDir);

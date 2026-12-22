@@ -34,13 +34,23 @@ build do jogo com a pasta do executável (`early_xmas`) antes de abrir o jogo.
   sem instalar nada em `Runtime\BRLauncher`.
 - **Volante HORI Force**: página Volante com rotação, telemetria e barras de
   acelerador/freio (somente leitura). O BRLauncher não altera `WheelBridge.ini`.
+- **Overlay F9/F10 do BRLauncher**: o overlay em jogo (F9 desempenho, F10 ajustes e
+  avisos) usa o logotipo neon do BRLauncher, o nome **BR LAUNCHER** e a paleta do
+  launcher (`Theme\Styles.xaml` — fundo `#05030F`, superfícies `#0B0720`/`#120C2D`,
+  destaque `#FF2E9A`, texto `#F5F3FF`). O `BRLauncherGame.exe` é compilado com o
+  overlay modificado (`BRLauncher-runtime.brand`) e o launcher envia a paleta em
+  `LARP_OVERLAY_THEME`. Renderização com anti-aliasing por cobertura: logotipo
+  filtrado por área com borda circular suave, polígonos com 16 amostras verticais e
+  texto com máscaras de cobertura; a interface WPF usa `TextFormattingMode=Ideal` e
+  `BitmapScalingMode=HighQuality`.
 - **Câmera**: desliga o override de 1ª pessoa do runtime (`first_person = off` e
   `LARP_FIRST_PERSON=off`) e deixa o controle com o Kerosene (menu em **F4**,
   1ª pessoa em **F12**, inclusive em veículos).
 - **Atualização automática**: verifica o BRLauncher (manifesto JSON/API de releases),
   baixa com SHA-256/tamanho, faz backup, troca o `.exe` e reinicia; atualiza o
   runtime do BRLauncher a partir da release oficial do upstream (`skuza-oss/vodka`),
-  preservando mods, DLLs e `settings.ini`.
+  preservando mods, DLLs e `settings.ini` (o runtime próprio com overlay/marca do
+  BRLauncher, marcado por `BRLauncher-runtime.brand`, não é substituído pelo upstream).
 - **Migração automática**: na primeira execução após a atualização, a instalação
   antiga (`Runtime\VODKA`, `%APPDATA%\app.skuza.vodka`, `%LOCALAPPDATA%\VODKA`,
   `Dados\VODKA-LICENSE.txt`) é renomeada para o layout do BRLauncher, sem apagar
@@ -126,6 +136,9 @@ Configurável em **Configurações → Atualizações automáticas**:
   launcher e documentação antigos descartados) e aplica sobre `Runtime\BRLauncher`
   com backup em `Backups\Runtime-…`, preservando `mods\`, DLLs, `settings.ini`,
   `Dados\`, `Perfis\`, `Backups\`, e `Atualizacoes\`. Só aplica com o jogo fechado.
+  Se a pasta do runtime tiver o marcador `BRLauncher-runtime.brand` (runtime
+  compilado com o overlay/logotipo/cores do BRLauncher), a troca pelo pacote do
+  upstream é desativada para não perder a marca; o status informa isso.
 
 Verificação ao abrir e a cada 6 h; logs em `Dados\Updates\update.log`.
 

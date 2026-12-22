@@ -6,7 +6,7 @@
         Width="1280" Height="820" MinWidth="1080" MinHeight="720"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
         Background="{StaticResource BgBrush}" Foreground="{StaticResource TextBrush}"
-        FontFamily="Bahnschrift, Segoe UI" FontSize="13" TextOptions.TextFormattingMode="Display" UseLayoutRounding="True"
+        FontFamily="Bahnschrift, Segoe UI" FontSize="13" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType" RenderOptions.BitmapScalingMode="HighQuality" UseLayoutRounding="True"
         PreviewKeyDown="Window_PreviewKeyDown">
 
     <Window.Resources>
@@ -2287,7 +2287,7 @@
                     <TextBlock.RenderTransform><ScaleTransform ScaleX="0.82" ScaleY="0.82" /></TextBlock.RenderTransform>
                 </TextBlock>
                 <TextBlock x:Name="IntroSubtitle" Text="GTA VI · VICE CITY" FontFamily="Consolas" FontSize="13" Foreground="#FFB7D9" HorizontalAlignment="Center" Margin="0,8,0,0" />
-                <TextBlock x:Name="IntroStatus" Text="INITIALIZING NEURAL RUNTIME // 1.6" FontFamily="Consolas" FontSize="10" Foreground="#8FEBFF" HorizontalAlignment="Center" Margin="0,24,0,0" />
+                <TextBlock x:Name="IntroStatus" Text="INITIALIZING NEURAL RUNTIME // 1.7" FontFamily="Consolas" FontSize="10" Foreground="#8FEBFF" HorizontalAlignment="Center" Margin="0,24,0,0" />
                 <Border x:Name="IntroLine" Width="260" Height="2" Background="{StaticResource AccentGradient}" HorizontalAlignment="Center" Margin="0,14,0,0" Opacity="0.2" />
             </StackPanel>
         </Grid>

@@ -422,6 +422,17 @@ RUNTIME DO BRLAUNCHER / JOGO (atualizado na 1.6.0):
     Backups\Runtime-<antiga>-para-<nova>-<datahora>.
     Mods (mods\, WheelBridge.asi/.ini, ViceHook, Menyoo...), DLLs
     (xinput1_4.dll, dxgi.dll, SDL3.dll, MFG), Dados\ e perfis são preservados.
+
+  - Overlay F9/F10 (1.7.0): o BRLauncherGame.exe foi recompilado com o overlay
+    modificado (larp-overlay) para mostrar o logotipo neon do BRLauncher, o nome
+    BR LAUNCHER e as cores do launcher (fundo #05030F, superf?cies #0B0720/#120C2D,
+    destaque #FF2E9A, texto #F5F3FF) no lugar do tema/marca do VODKA. O launcher
+    tamb?m envia LARP_OVERLAY_THEME com essa paleta. Anti-serrilhado: logotipo
+    filtrado por ?rea com borda circular suave, pol?gonos com 16 amostras
+    verticais e texto por cobertura; a interface WPF usa TextFormattingMode=Ideal
+    e BitmapScalingMode=HighQuality. O runtime pr?prio ? marcado por
+    BRLauncher-runtime.brand; enquanto esse marcador existir, a atualiza??o do
+    upstream (skuza-oss/vodka) fica desativada para n?o perder a marca.
   - "Instalar runtime do BRLauncher sozinho" (padrão ligado): com o jogo fechado, baixa
     e aplica automaticamente com progresso na tela e em Tarefas. Com o jogo
     aberto, fica pendente e é aplicado sozinho assim que o jogo fechar; o botão

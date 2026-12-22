@@ -257,6 +257,8 @@ public static class UpdateService
     {
         if (string.IsNullOrWhiteSpace(cfg.RuntimeRoot) || GameRunner.LaunchExe(cfg) is not { } runtimeExe || !File.Exists(runtimeExe))
             return (null, "runtime do BRLauncher não encontrado.");
+        if (GameRunner.HasCustomOverlay(cfg.RuntimeRoot))
+            return (null, "runtime BRLauncher com overlay e identidade próprios (logotipo e cores do BRLauncher no F9/F10) — atualização do upstream desativada para não perder a marca.");
         var currentText = SystemInfo.RuntimeVersion(cfg.RuntimeRoot);
         if (!TryParseVersion(currentText, out var current))
         {
@@ -332,6 +334,8 @@ public static class UpdateService
             throw new InvalidOperationException("Pasta do runtime não configurada.");
         if (GameRunner.LaunchExe(cfg) is not { } runtimeExe || !File.Exists(runtimeExe))
             throw new InvalidOperationException($"{GameRunner.RuntimeExeName} não encontrado na pasta do runtime.");
+        if (GameRunner.HasCustomOverlay(cfg.RuntimeRoot))
+            throw new InvalidOperationException("O runtime do BRLauncher tem overlay e identidade próprios e não é substituído pela release do upstream.");
         if (GameRunner.IsRunning)
             throw new InvalidOperationException("Feche o jogo antes de atualizar o runtime.");
 
