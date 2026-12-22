@@ -230,12 +230,17 @@ quaisquer executáveis publicados.
 - **GTA VI / GTA** são marcas da Rockstar Games/Take-Two. Este projeto não é
   afiliado nem endossado por eles e não distribui arquivos do jogo.
 
-### Licença do BRLauncher
+### Licen?a do BRLauncher
 
-A licença do código do BRLauncher ainda **não foi definida** pelo autor. Até que
-uma licença seja adicionada (por exemplo `LICENSE`), o código fica sem licença de
-uso/redistribuição explícita. Escolha uma licença antes de tornar o repositório
-público, se esse for o objetivo.
+O c?digo do BRLauncher ? licenciado sob a **MIT License** (veja `LICENSE`).
+
+Isso permite usar, modificar e redistribuir (inclusive comercialmente), desde que
+o aviso de copyright e o texto da licen?a sejam mantidos. O software ? fornecido
+"no estado em que se encontra" (AS IS), sem garantias.
+
+> Observa??o: componentes de terceiros mant?m suas pr?prias licen?as (por exemplo,
+> o runtime derivado de `skuza-oss/vodka` ? GPL-3.0-or-later; a fonte Orbitron ?
+> SIL OFL 1.1). Ao redistribuir um runtime derivado, cumpra tamb?m a licen?a dele.
 
 ## Publicar no GitHub
 
