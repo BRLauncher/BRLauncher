@@ -59,6 +59,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- marca -->
@@ -171,21 +172,43 @@
                             </StackPanel>
                         </ToggleButton>
 
-<Border Style="{StaticResource HudSep}" Margin="8,16,8,12" />
+                    </StackPanel>
 
-                        <StackPanel Margin="8,0,0,0">
-                            <StackPanel Orientation="Horizontal">
-                                <Ellipse Width="6" Height="6" Fill="{StaticResource CyanBrush}" VerticalAlignment="Center" />
-                                <TextBlock Text="RENDER PATH" FontFamily="Consolas" FontSize="9" Foreground="#6F6696" Margin="7,0,0,0" />
-                            </StackPanel>
-                            <TextBlock Text="DLSS 5 · Neural Rendering" FontSize="10.5" Foreground="#B7AEE0" Margin="0,7,0,0" />
-                            <TextBlock Text="Frame Gen · Ray Tracing" FontSize="10.5" Foreground="#B7AEE0" Margin="0,3,0,0" />
-                            <TextBlock Text="BRLauncher Engine · Xbox Series X" FontSize="10.5" Foreground="#B7AEE0" Margin="0,3,0,0" />
-                        </StackPanel>
+                    <!-- links externos (site do launcher e apoio via LivePix) -->
+                    <StackPanel Grid.Row="2" Margin="12,0,12,0">
+                        <Border Style="{StaticResource HudSep}" Margin="8,8,8,8" />
+                        <Button x:Name="SideSiteButton" Style="{StaticResource SideLinkButton}" Click="OpenSite_Click"
+                                ToolTip="Abrir o site do BRLauncher: https://br-launcher-boost.base44.app">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="#FF35E7FF" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Site do launcher" FontSize="12" FontWeight="SemiBold" Foreground="#F5F3FF" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="br-launcher-boost.base44.app" FontFamily="Consolas" FontSize="8.5" Foreground="#8F88BE" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <Button x:Name="SideSupportButton" Style="{StaticResource SideLinkButton}" Click="OpenSupport_Click" Margin="0,0,0,2"
+                                ToolTip="Ajude nosso projeto pelo LivePix: https://livepix.gg/brlauncher">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="24" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="&#x2665;" FontFamily="Segoe UI Symbol" FontSize="15" Foreground="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Ajude nosso projeto" FontSize="12" FontWeight="SemiBold" Foreground="#F5F3FF" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Text="livepix.gg/brlauncher" FontFamily="Consolas" FontSize="8.5" Foreground="#8F88BE" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </Grid>
+                        </Button>
                     </StackPanel>
 
                     <!-- status do sistema -->
-                    <Border Grid.Row="2" Margin="14,0,14,14" Padding="13,11" CornerRadius="8"
+                    <Border x:Name="SideStatusCard" Grid.Row="3" Margin="14,0,14,14" Padding="13,11" CornerRadius="8"
                             Background="#0D0822" BorderBrush="#2A2060" BorderThickness="1">
                         <Grid>
                             <Rectangle Height="2" VerticalAlignment="Top" HorizontalAlignment="Left" Width="30"

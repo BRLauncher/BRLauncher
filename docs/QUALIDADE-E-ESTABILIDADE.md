@@ -58,6 +58,7 @@ principais.
 | `inicio` | Layout do botão Jogar (186×60), Atualizar/Carregar shaders (138×28), Parar (332) e abertura/fechamento dos menus |
 | `camera` | `first_person=off` no `settings.ini`, Kerosene `menu_key=F4`/`first_person_key=F12`/veículos e Menyoo `detached_cam_hotkey=NONE` |
 | `overlay` | Runtime com marca própria, binário contendo `BR LAUNCHER`, especificação de tema com `accent` do tema atual |
+| `links` | Botões do site (`br-launcher-boost.base44.app`) e do LivePix (`livepix.gg/brlauncher`) visíveis abaixo do menu e acima do cartão de sistema |
 | `juncao` | Build + `early_xmas` montados (exe, `.pad`, `.rpf`), idênticos vs. copiados |
 | `biblioteca-mods` | Pasta `Mods/`, fontes, prontos, compilados, pacotes, `SHA256SUMS.txt`/manifesto e zips válidos |
 

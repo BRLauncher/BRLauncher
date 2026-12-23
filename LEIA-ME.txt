@@ -20,6 +20,10 @@ COMO USAR
      BRLauncher (fontes, prontos, compilados e pacotes .zip), sem instalar nada
      no runtime do BRLauncher — ver a seção "BIBLIOTECA DE MODS" no fim deste arquivo
 
+  7. No rodapé da barra lateral, os botões "Site do launcher" (abre
+     https://br-launcher-boost.base44.app) e "Ajude nosso projeto" (abre o
+     LivePix em https://livepix.gg/brlauncher) ficam abaixo do menu.
+
 ESCANEAR PC (configuração automática)
   Lê GPU/VRAM e driver (nvidia-smi ou registro do Windows), RAM, CPU/threads,
   resolução nativa da tela, pagefile, HAGS e se o modelo DLSS 5 (NR) está instalado.

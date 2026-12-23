@@ -265,6 +265,22 @@ public partial class MainWindow : Window
         catch (Exception ex) { log.AppendLine("overlay: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try
         {
+            var sitePos = SideSiteButton.TranslatePoint(new Point(0, 0), this);
+            var supportPos = SideSupportButton.TranslatePoint(new Point(0, 0), this);
+            var tasksBottom = NavTasks.TranslatePoint(new Point(0, NavTasks.ActualHeight), this).Y;
+            var statusTop = SideStatusCard.TranslatePoint(new Point(0, 0), this).Y;
+            var siteBelowMenu = sitePos.Y >= tasksBottom - 1;
+            var supportBelowSite = supportPos.Y >= sitePos.Y + SideSiteButton.ActualHeight - 1;
+            var fitsAboveStatus = supportPos.Y + SideSupportButton.ActualHeight <= statusTop + 1;
+            var visible = SideSiteButton.IsVisible && SideSupportButton.IsVisible &&
+                          SideSiteButton.ActualHeight > 0 && SideSupportButton.ActualHeight > 0;
+            var ok = visible && siteBelowMenu && supportBelowSite && fitsAboveStatus &&
+                     SiteUrl == "https://br-launcher-boost.base44.app" && SupportUrl == "https://livepix.gg/brlauncher";
+            log.AppendLine($"links: {(ok ? "OK" : "FALHA")} (site={SiteUrl}, apoio={SupportUrl}, abaixo-menu={siteBelowMenu}, apoio-abaixo-site={supportBelowSite}, cabe-acima-status={fitsAboveStatus})");
+        }
+        catch (Exception ex) { log.AppendLine("links: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
             var (jok, jdetail) = GameAssemblyService.SelfTest(_cfg);
             log.AppendLine($"juncao: {(jok ? "OK" : "FALHA")} ({jdetail})");
         }
@@ -990,6 +1006,12 @@ public partial class MainWindow : Window
     // ============================================================
     //  Desempenho
     // ============================================================
+    private const string SiteUrl = "https://br-launcher-boost.base44.app";
+    private const string SupportUrl = "https://livepix.gg/brlauncher";
+
+    private void OpenSite_Click(object sender, RoutedEventArgs e) => TryStart(SiteUrl);
+    private void OpenSupport_Click(object sender, RoutedEventArgs e) => TryStart(SupportUrl);
+
     private void OpenAdvanced_Click(object sender, RoutedEventArgs e) => TryStart("SystemPropertiesAdvanced.exe");
 
     private void OpenPerfOptions_Click(object sender, RoutedEventArgs e) => TryStart("SystemPropertiesPerformance.exe");

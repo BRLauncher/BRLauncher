@@ -205,6 +205,9 @@ Checklist completo, fluxo de verificação e solução de problemas em
 - **Temas**: 8 presets neon + cor personalizada (seletor de cor), com
   sincronização do overlay F9/F10 e destaque no launcher.
 - **Tarefas**: progresso em tempo real de todas as operações.
+- **Links rápidos**: no rodapé da barra lateral, botões para o site do
+  launcher (`br-launcher-boost.base44.app`) e para apoiar o projeto pelo
+  LivePix (`livepix.gg/brlauncher`).
 - **Migração automática**: renomeia instalação antiga (`Runtime\VODKA`,
   `%APPDATA%\app.skuza.vodka`, `%LOCALAPPDATA%\VODKA`) sem apagar dados do
   usuário.

@@ -15,6 +15,9 @@ o projeto segue versionamento semântico (`MAJOR.MINOR.PATCH`).
   compilação via `build.bat`/MSVC e geração de `.zip` + `SHA256SUMS.txt`.
 - Instalação segura de mods pelo GitHub ou por arquivo local (`.zip`, `.asi`,
   `.dll`), com limites de tamanho, bloqueio de executáveis, SHA-256 e backup.
+- Botões de link no rodapé da barra lateral: **Site do launcher**
+  (`https://br-launcher-boost.base44.app`) e **Ajude nosso projeto**
+  (`https://livepix.gg/brlauncher`).
 
 ### Alterado
 - Runtime próprio renomeado para `BRLauncherGame.exe` em `Runtime\BRLauncher`.
