@@ -71,7 +71,8 @@ public static class GameRunner
         "LARP_DSTORAGE_CACHE_GB", "LARP_VSYNC", "LARP_NO_TEARING", "LARP_ASYNC_COMPUTE", "LARP_ULTRAWIDE", "LARP_RT",
         "LARP_RESOLUTION", "LARP_DATA_DIR", "LARP_CACHE_DIR", "LARP_GAME_DIR", "LARP_GAME_LANGUAGE", "LARP_LOG",
         "LARP_DLSS_PATH", "LARP_STREAMLINE_DIR", "LARP_FSR_PATH", "LARP_XESS_PATH", "LARP_SHADER_REPLACE",
-        "LARP_FIRST_PERSON", "LARP_OVERLAY_THEME", "LARP_PANEL_POSITION", "LARP_OVERLAY_OPACITY", "LARP_MENU_SCALE"
+        "LARP_FIRST_PERSON", "LARP_OVERLAY_THEME", "LARP_PANEL_POSITION", "LARP_OVERLAY_OPACITY", "LARP_MENU_SCALE",
+        "LARP_RR_RAW", "LARP_ANISO_16", "LARP_UW_MAP"
     };
 
     public static bool IsRunning => ProcessNames.Any(n =>
@@ -230,10 +231,17 @@ public static class GameRunner
         psi.Environment["LARP_PERF_OVERLAY"] = cfg.PerfOverlay ? "1" : "0";
         if (cfg.HidePipelineBanner) Set(psi, "LARP_HIDE_PIPELINE_BANNER", "1");
         if (cfg.WeatherFix) Set(psi, "LARP_WEATHER_FIX", "1");
-        if (cfg.RainFix) Set(psi, "LARP_RAIN_FIX", "1");
+        // No runtime 0.9.x a correção de chuva vem ligada por padrão (LARP_RAIN_FIX unset = ligada):
+        // envia 1/0 sempre para o check "Correção de chuva" refletir exatamente o que o jogo recebe.
+        psi.Environment["LARP_RAIN_FIX"] = cfg.RainFix ? "1" : "0";
         if (cfg.GpuCrashDiagnostics) Set(psi, "LARP_D3D12_DRED", "1");
         if (cfg.KeptMipsMb is long km && km >= 0) Set(psi, "LARP_KEPT_MIPS_MB", km.ToString(CultureInfo.InvariantCulture));
         if (cfg.DStorageCacheGb is long ds && ds >= 0) Set(psi, "LARP_DSTORAGE_CACHE_GB", ds.ToString(CultureInfo.InvariantCulture));
+
+        // ---- gráficos do runtime 0.9.x (ignorados por runtimes antigos) ----
+        if (cfg.RawReflections) Set(psi, "LARP_RR_RAW", "1");
+        if (cfg.DisableAniso16) Set(psi, "LARP_ANISO_16", "0");
+        if (cfg.UltrawidePlane) Set(psi, "LARP_UW_MAP", "plane");
 
         // ---- frame generation / mods ----
         var mfg = Path.Combine(root, "mfg", "MFGUnlocker.dll");

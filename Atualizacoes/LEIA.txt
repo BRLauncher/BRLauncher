@@ -35,9 +35,14 @@ Atualizacoes automaticas). Ele cuida de duas coisas:
    - Runtime proprio em Runtime\BRLauncher, com BRLauncherGame.exe como unico
      executavel (baseado no runtime upstream skuza-oss/vodka, GPL-3.0-or-later;
      licenca em Dados\Runtime-LICENSE.txt).
-   - Fonte oficial das atualizacoes: https://github.com/skuza-oss/vodka/releases
-     (espelho https://git.gtahub.st/skuza/vodka como reserva), asset
+   - Fonte oficial das atualizacoes: releases do upstream skuza/vodka em
+     https://git.vodka.build/skuza/vodka/releases (primaria),
+     https://git.gtahub.st/skuza/vodka/releases (reserva) e
+     https://github.com/skuza-oss/vodka/releases (ultimo recurso), asset
      vodka-win64.zip + SHA256SUMS.txt.
+   - Runtime com o marcador BRLauncher-runtime.brand (overlay/marca propria)
+     nao e substituido pelo upstream: a verificacao so informa se ha versao
+     nova disponivel.
    - Verifica a ultima release; se for mais nova que a versao instalada em
      Runtime\BRLauncher, baixa, confere o SHA-256 (SHA256SUMS.txt e digest da
      release), extrai em staging, renomeia o executavel do pacote para

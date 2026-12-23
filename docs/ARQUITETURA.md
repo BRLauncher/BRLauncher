@@ -150,6 +150,9 @@ o perfil recomendado; a página **Gráficos** permite sobrescrever as opções.
 - `LARP_LAZY_PIPELINES`, `LARP_HIDE_PIPELINE_BANNER`, `LARP_WEATHER_FIX`,
   `LARP_RAIN_FIX`, `LARP_D3D12_DRED`, `LARP_KEPT_MIPS_MB`,
   `LARP_DSTORAGE_CACHE_GB`, `LARP_MFG_UNLOCKER`.
+- Gráficos do runtime 0.9.x: `LARP_RR_RAW=1` (Raw reflections),
+  `LARP_ANISO_16=0` (desliga o filtro 16x, ligado por padrão no 0.9.x) e
+  `LARP_UW_MAP=plane` (interface ultrawide Series X).
 - `LARP_NO_MODS` ou `LARP_MODS_DIR`.
 - `LARP_DUALSENSE`, `LARP_DS_SDL`, `LARP_DS_TRIGGERS`, `LARP_DS_HAPTICS`,
   `LARP_DS_TRIGGER_STRENGTH`, `LARP_DS_LIGHTBAR`.
@@ -167,10 +170,12 @@ Argumentos do runtime: `run <game.exe> --execute --console <series-s|series-x>
   `CheckLauncherAsync` valida versão/tamanho/SHA-256; `PrepareLauncherUpdateAsync`
   extrai em staging, confere `BRLauncher.exe` e o aplicador faz backup e troca
   com o launcher fechado.
-- **Runtime**: `CheckRuntimeAsync` consulta releases oficiais do upstream;
-  `UpdateRuntimeAsync` baixa com SHA-256, extrai com limites, renomeia
-  `BRLauncherGame.exe`, marca `BRLauncher-runtime.brand` e aplica com o jogo
-  fechado, preservando dados/mods/settings.
+- **Runtime**: `CheckRuntimeAsync` consulta releases oficiais do upstream em
+  `git.vodka.build`, depois `git.gtahub.st` e o GitHub; `UpdateRuntimeAsync`
+  baixa com SHA-256, extrai com limites, renomeia `BRLauncherGame.exe`, marca
+  `BRLauncher-runtime.brand` e aplica com o jogo fechado, preservando
+  dados/mods/settings. Com runtime de overlay próprio, a checagem só informa
+  a versão do upstream (`RuntimeCheckResult.InfoNote`) e não aplica nada.
 - **Runtimes**: `RuntimesService` verifica SHA-256 de D3D12, DLSS, Streamline,
   FSR, XeSS, SDL3 etc.; o reparo executa `Dados\get-runtimes.ps1` (extraído do
   recurso embutido) com elevação quando necessária.
@@ -194,8 +199,10 @@ Argumentos do runtime: `run <game.exe> --execute --console <series-s|series-x>
 `--selftest` (`MainWindow.SelfTestAsync`) percorre as 11 páginas, tira capturas
 e valida: nome/hash do processo do runtime, parser de atualizações, layout dos
 botões e menus do Início, tweaks de câmera/Kerosene/Menyoo, marca/ícone/título/
-cores do overlay, junção build+`early_xmas` e biblioteca de mods. O resultado é
-gravado em `Dados\selftest.log`; todas as linhas devem terminar em `OK`.
+cores do overlay, variáveis gráficas do runtime 0.9.x (`LARP_RR_RAW`,
+`LARP_ANISO_16`, `LARP_UW_MAP`, `LARP_RAIN_FIX`), junção build+`early_xmas` e
+biblioteca de mods. O resultado é gravado em `Dados\selftest.log`; todas as
+linhas devem terminar em `OK`.
 
 ## 10. Dependências e licenças
 

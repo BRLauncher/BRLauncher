@@ -19,6 +19,9 @@ public sealed record RuntimeUpdateInfo(
     string CurrentVersion, string Version, string DownloadUrl, string? SumsUrl, string? AssetSha256,
     long Size, string Notes, string ReleaseUrl, string Source);
 
+/// <summary>Resultado da verificação do runtime: atualização aplicável, erro real ou apenas um aviso informativo (ex.: overlay próprio).</summary>
+public sealed record RuntimeCheckResult(RuntimeUpdateInfo? Info, string? Error, string? InfoNote);
+
 /// <summary>Andamento de download/instalação de atualização (já formatado para a UI).</summary>
 public sealed record UpdateProgress(string Stage, int Percent, string Message);
 
@@ -44,8 +47,20 @@ public static class UpdateService
 {
     public const string GitHubRepo = "skuza-oss/vodka";
     private const string GitHubApi = "https://api.github.com/repos/skuza-oss/vodka/releases/latest";
+    private const string PrimaryApi = "https://git.vodka.build/api/v1/repos/skuza/vodka/releases/latest";
     private const string MirrorApi = "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases/latest";
-    private const string GitHubReleasePage = "https://github.com/skuza-oss/vodka/releases/latest";
+    private const string GitHubReleasePage = "https://git.vodka.build/skuza/vodka/releases/latest";
+
+    /// <summary>
+    /// Fontes das releases do runtime, na ordem de preferência: espelho oficial git.vodka.build,
+    /// reserva git.gtahub.st e, por último, o GitHub (que passou a responder 451).
+    /// </summary>
+    private static readonly (string Api, string Source)[] RuntimeFeeds =
+    {
+        (PrimaryApi, "git.vodka.build"),
+        (MirrorApi, "espelho gtahub"),
+        (GitHubApi, "GitHub")
+    };
 
     private const long MaxLauncherZipBytes = 300L * 1024 * 1024;
     private const long MaxLauncherUnpackedBytes = 512L * 1024 * 1024;
@@ -253,12 +268,12 @@ public static class UpdateService
     //  Runtime do BRLauncher (release do upstream, GPL-3.0-or-later)
     // ------------------------------------------------------------------
 
-    public static async Task<(RuntimeUpdateInfo? Info, string? Error)> CheckRuntimeAsync(LauncherConfig cfg, CancellationToken ct = default)
+    public static async Task<RuntimeCheckResult> CheckRuntimeAsync(LauncherConfig cfg, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(cfg.RuntimeRoot) || GameRunner.LaunchExe(cfg) is not { } runtimeExe || !File.Exists(runtimeExe))
-            return (null, "runtime do BRLauncher não encontrado.");
+            return new RuntimeCheckResult(null, "runtime do BRLauncher não encontrado.", null);
         if (GameRunner.HasCustomOverlay(cfg.RuntimeRoot))
-            return (null, "runtime BRLauncher com overlay e identidade próprios (logotipo e cores do BRLauncher no F9/F10) — atualização do upstream desativada para não perder a marca.");
+            return await CheckCustomRuntimeAsync(cfg, ct).ConfigureAwait(false);
         var currentText = SystemInfo.RuntimeVersion(cfg.RuntimeRoot);
         if (!TryParseVersion(currentText, out var current))
         {
@@ -268,7 +283,7 @@ public static class UpdateService
         }
 
         string? lastErr = null;
-        foreach (var (api, source) in new[] { (GitHubApi, "GitHub"), (MirrorApi, "espelho gtahub") })
+        foreach (var (api, source) in RuntimeFeeds)
         {
             try
             {
@@ -277,7 +292,7 @@ public static class UpdateService
                 var root = doc.RootElement;
                 var tag = root.TryGetProperty("tag_name", out var t) ? t.GetString() : null;
                 if (!TryParseVersion(tag, out var latest)) { lastErr = "tag da release inválida"; continue; }
-                if (latest <= current) return (null, null);
+                if (latest <= current) return new RuntimeCheckResult(null, null, null);
 
                 string? zipUrl = null, sumsUrl = null, digest = null, releaseUrl = null;
                 long zipSize = 0;
@@ -304,7 +319,7 @@ public static class UpdateService
                 if (string.IsNullOrWhiteSpace(zipUrl)) { lastErr = "a release não tem o pacote win64"; continue; }
                 if (string.IsNullOrWhiteSpace(notes)) notes = "Sem notas de versão.";
                 if (notes.Length > 1500) notes = notes[..1500] + "…";
-                return (new RuntimeUpdateInfo(
+                return new RuntimeCheckResult(new RuntimeUpdateInfo(
                     currentText ?? "desconhecida",
                     tag!.Trim().TrimStart('v', 'V'),
                     zipUrl,
@@ -313,14 +328,56 @@ public static class UpdateService
                     Math.Max(0, zipSize),
                     notes,
                     releaseUrl ?? GitHubReleasePage,
-                    source), null);
+                    source), null, null);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 lastErr = ex.Message;
             }
         }
-        return (null, "não foi possível consultar as releases do runtime (" + (lastErr ?? "erro desconhecido") + ").");
+        return new RuntimeCheckResult(null, "não foi possível consultar as releases do runtime (" + (lastErr ?? "erro desconhecido") + ").", null);
+    }
+
+    /// <summary>
+    /// Runtime com overlay/marca próprios do BRLauncher não é substituído pelo pacote do upstream
+    /// (isso apagaria o logotipo e as cores do BRLauncher no F9/F10). Mesmo assim consulta a
+    /// release mais recente só para informar o usuário; nunca baixa nem instala nada.
+    /// </summary>
+    private static async Task<RuntimeCheckResult> CheckCustomRuntimeAsync(LauncherConfig cfg, CancellationToken ct)
+    {
+        var installed = SystemInfo.RuntimeVersion(cfg.RuntimeRoot) ?? "?";
+        var (latest, releaseUrl, err) = await FetchLatestRuntimeTagAsync(ct).ConfigureAwait(false);
+        if (latest == null)
+            return new RuntimeCheckResult(null, null,
+                $"runtime BRLauncher {installed} com overlay próprio (substituição automática desativada para preservar a marca). Não foi possível consultar o upstream ({err}).");
+        var newer = TryParseVersion(installed, out var cur) && TryParseVersion(latest, out var up) && up > cur;
+        var link = string.IsNullOrWhiteSpace(releaseUrl) ? "" : $" — {releaseUrl}";
+        return new RuntimeCheckResult(null, null, newer
+            ? $"runtime BRLauncher {installed} com overlay próprio (não é substituído pelo upstream para preservar a marca/overlay). Upstream v{latest} disponível{link}."
+            : $"runtime BRLauncher {installed} com overlay próprio; upstream v{latest} em dia (substituição automática desativada para preservar a marca/overlay).");
+    }
+
+    private static async Task<(string? Version, string? ReleaseUrl, string? Error)> FetchLatestRuntimeTagAsync(CancellationToken ct)
+    {
+        string? lastErr = null;
+        foreach (var (api, _) in RuntimeFeeds)
+        {
+            try
+            {
+                var json = await FetchTextAsync(api, ct).ConfigureAwait(false);
+                using var doc = JsonDocument.Parse(json);
+                var root = doc.RootElement;
+                var tag = root.TryGetProperty("tag_name", out var t) ? t.GetString() : null;
+                if (!TryParseVersion(tag, out _)) { lastErr = "tag da release inválida"; continue; }
+                var url = root.TryGetProperty("html_url", out var h) ? h.GetString() : null;
+                return (tag!.Trim().TrimStart('v', 'V'), url ?? "", null);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                lastErr = ex.Message;
+            }
+        }
+        return (null, null, lastErr ?? "erro desconhecido");
     }
 
     /// <summary>
@@ -703,6 +760,9 @@ public static class UpdateService
         if (!TryParseVersion("1.2.0", out var a) || !TryParseVersion("v1.2.1", out var b) || b <= a) problems.Add("comparação de versões");
         if (ParseSums("zzz  outro.zip\n" + h + "  runtime-win64.zip\n", "runtime-win64.zip") != h) problems.Add("SHA256SUMS");
         if (NormalizeSha("sha256:" + h) != h || NormalizeSha("abc") != null) problems.Add("normalizar sha256");
+        if (!RuntimeFeeds.Any(f => f.Api.Contains("git.vodka.build", StringComparison.Ordinal)) ||
+            !RuntimeFeeds.Any(f => f.Api.Contains("git.gtahub.st", StringComparison.Ordinal)))
+            problems.Add("fontes de release do runtime");
         if (!IsSafeZipEntryName("BRLauncher.exe") || !IsSafeZipEntryName("pasta/arquivo.txt")) problems.Add("zip válido");
         if (IsSafeZipEntryName("../fora.exe") || IsSafeZipEntryName("/abs.exe") || IsSafeZipEntryName("C:/x.exe") || IsSafeZipEntryName("a/../../b")) problems.Add("zip inválido aceito");
         return problems.Count == 0

@@ -146,7 +146,7 @@ public partial class MainWindow : Window
             IntroLogo.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(0.82, 1.0, TimeSpan.FromMilliseconds(900)) { EasingFunction = ease });
             IntroLogo.RenderTransform.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(0.82, 1.0, TimeSpan.FromMilliseconds(900)) { EasingFunction = ease });
             IntroSubtitle.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(700)) { BeginTime = TimeSpan.FromMilliseconds(300), EasingFunction = ease });
-            IntroStatus.Text = "LOADING VICE CITY RENDER PATH // 1.7";
+            IntroStatus.Text = "LOADING VICE CITY RENDER PATH // 1.8";
             IntroLine.BeginAnimation(WidthProperty, new System.Windows.Media.Animation.DoubleAnimation(20, 360, TimeSpan.FromMilliseconds(1100)) { BeginTime = TimeSpan.FromMilliseconds(250), EasingFunction = ease });
             await Task.Delay(2100);
             var fade = new System.Windows.Media.Animation.DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(520)) { EasingFunction = ease };
@@ -263,6 +263,38 @@ public partial class MainWindow : Window
             log.AppendLine($"overlay: {(ok ? "OK" : "FALHA")} (marca própria={custom}, ícone/título BR LAUNCHER={exeHasBrand}, cores do tema {_cfg.ThemePreset}={specOk}, posição={_cfg.OverlayPosition}, opacidade={_cfg.OverlayOpacity}%, menu={_cfg.OverlayMenuScale}%)");
         }
         catch (Exception ex) { log.AppendLine("overlay: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
+            var probe = new LauncherConfig
+            {
+                RuntimeRoot = _cfg.RuntimeRoot,
+                DataDir = _cfg.DataDir,
+                CacheDir = _cfg.CacheDir,
+                RainFix = true,
+                RawReflections = true,
+                DisableAniso16 = true,
+                UltrawidePlane = true
+            };
+            var psi = GameRunner.NewRuntimeStart(probe);
+            GameRunner.ApplyCommon(psi, probe);
+            var rawOk = psi.Environment.TryGetValue("LARP_RR_RAW", out var raw) && raw == "1";
+            var anisoOk = psi.Environment.TryGetValue("LARP_ANISO_16", out var aniso) && aniso == "0";
+            var uwOk = psi.Environment.TryGetValue("LARP_UW_MAP", out var uw) && uw == "plane";
+            var rainOn = psi.Environment.TryGetValue("LARP_RAIN_FIX", out var rain1) && rain1 == "1";
+            probe.RawReflections = false; probe.DisableAniso16 = false; probe.UltrawidePlane = false; probe.RainFix = false;
+            var psiOff = GameRunner.NewRuntimeStart(probe);
+            GameRunner.ApplyCommon(psiOff, probe);
+            var rawOffOk = !psiOff.Environment.ContainsKey("LARP_RR_RAW");
+            var anisoOffOk = !psiOff.Environment.ContainsKey("LARP_ANISO_16");
+            var uwOffOk = !psiOff.Environment.ContainsKey("LARP_UW_MAP");
+            var rainOff = psiOff.Environment.TryGetValue("LARP_RAIN_FIX", out var rain0) && rain0 == "0";
+            var managedOk = GameRunner.ManagedVars.Contains("LARP_RR_RAW") && GameRunner.ManagedVars.Contains("LARP_ANISO_16") && GameRunner.ManagedVars.Contains("LARP_UW_MAP") && GameRunner.ManagedVars.Contains("LARP_RAIN_FIX");
+            var switchesOk = RawReflectionsSwitch != null && DisableAniso16Switch != null && UltrawidePlaneSwitch != null;
+            var ver = SystemInfo.RuntimeVersion(_cfg.RuntimeRoot) ?? "?";
+            var ok = rawOk && anisoOk && uwOk && rainOn && rawOffOk && anisoOffOk && uwOffOk && rainOff && managedOk && switchesOk;
+            log.AppendLine($"graficos-0.9: {(ok ? "OK" : "FALHA")} (LARP_RR_RAW={rawOk}/{rawOffOk}, LARP_ANISO_16=0:{anisoOk}/{anisoOffOk}, LARP_UW_MAP=plane={uwOk}/{uwOffOk}, LARP_RAIN_FIX=1/0:{rainOn}/{rainOff}, protegidos={managedOk}, runtime={ver})");
+        }
+        catch (Exception ex) { log.AppendLine("graficos-0.9: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try
         {
             var sitePos = SideSiteButton.TranslatePoint(new Point(0, 0), this);
@@ -1944,7 +1976,10 @@ public partial class MainWindow : Window
             await progressTask;
 
             var (linfo, lerr, lnotconfigured) = lTask.Result;
-            var (rinfo, rerr) = rTask.Result;
+            var rres = rTask.Result;
+            var rinfo = rres.Info;
+            var rerr = rres.Error;
+            var rnote = rres.InfoNote;
             task.Report(90, "Processando resultado da verificação...");
             if (linfo?.Version != _launcherUpdate?.Version)
             {
@@ -1970,6 +2005,8 @@ public partial class MainWindow : Window
                 lines.Add($"Runtime BRLauncher: nova versão {rinfo.Version} disponível (instalada {rinfo.CurrentVersion}).");
             else if (!string.IsNullOrWhiteSpace(rerr))
                 lines.Add("Runtime BRLauncher: " + rerr);
+            else if (!string.IsNullOrWhiteSpace(rnote))
+                lines.Add(char.ToUpperInvariant(rnote[0]) + rnote[1..]);
             else
                 lines.Add($"Runtime BRLauncher: {motor} é a versão mais recente.");
             lines.Add($"Última verificação: {DateTime.Now:HH:mm:ss}");
@@ -1986,6 +2023,8 @@ public partial class MainWindow : Window
                 : "Nenhuma atualização encontrada.";
             if (!string.IsNullOrWhiteSpace(lerr) || !string.IsNullOrWhiteSpace(rerr))
                 summary += " (alguma fonte falhou; veja Configurações/Atualizações)";
+            else if (!string.IsNullOrWhiteSpace(rnote))
+                summary = "Nenhuma atualização aplicável. " + Shorten(rnote, 120);
             task.Complete(summary);
             HomeStatus.Text = summary;
             HomeStatus.Foreground = (linfo != null || rinfo != null) ? Good : Muted;
@@ -3214,6 +3253,9 @@ private async Task PrepareLauncherUpdateAsync()
         SkipIntroSwitch.IsChecked = _cfg.SkipIntro;
         DsTriggersSwitch.IsChecked = _cfg.DsTriggers;
         DsHapticsSwitch.IsChecked = _cfg.DsHaptics;
+        RawReflectionsSwitch.IsChecked = _cfg.RawReflections;
+        DisableAniso16Switch.IsChecked = _cfg.DisableAniso16;
+        UltrawidePlaneSwitch.IsChecked = _cfg.UltrawidePlane;
     }
 
     private void SaveAdvanced_Click(object sender, RoutedEventArgs e)
@@ -3245,6 +3287,9 @@ private async Task PrepareLauncherUpdateAsync()
         _cfg.SkipIntro = SkipIntroSwitch.IsChecked == true;
         _cfg.DsTriggers = DsTriggersSwitch.IsChecked == true;
         _cfg.DsHaptics = DsHapticsSwitch.IsChecked == true;
+        _cfg.RawReflections = RawReflectionsSwitch.IsChecked == true;
+        _cfg.DisableAniso16 = DisableAniso16Switch.IsChecked == true;
+        _cfg.UltrawidePlane = UltrawidePlaneSwitch.IsChecked == true;
 
         _cfg.Save();
         LoadAdvancedIntoUi();
@@ -3267,6 +3312,7 @@ private async Task PrepareLauncherUpdateAsync()
         _cfg.PsInput = "auto"; _cfg.DsTriggers = true; _cfg.DsHaptics = true;
         _cfg.DsTriggerStrength = "strong"; _cfg.DsLightbar = "dynamic";
         _cfg.StreamBudgetMb = null; _cfg.CardBudgetMb = null; _cfg.KeptMipsMb = null; _cfg.DStorageCacheGb = null;
+        _cfg.RawReflections = false; _cfg.DisableAniso16 = false; _cfg.UltrawidePlane = false;
         _cfg.PrepareMode = "full";
         _cfg.Save();
         LoadAdvancedIntoUi();

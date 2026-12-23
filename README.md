@@ -125,8 +125,8 @@ MIP Bias e trabalhadores de sub-render.
   e `Services\*.cs` (25+ módulos), com estilos em `Theme\Styles.xaml`,
   recursos em `Assets\`, `Fonts\` (Orbitron, SIL OFL 1.1) e `Resources\`.
 - **Runtime próprio**: `Runtime\BRLauncher\BRLauncherGame.exe`, derivado de
-  `skuza-oss/vodka` (GPL-3.0-or-later), marcado por
-  `BRLauncher-runtime.brand`. Licença e créditos em
+  `skuza-oss/vodka` **v0.9.1** (GPL-3.0-or-later) com overlay/marca do
+  BRLauncher, marcado por `BRLauncher-runtime.brand`. Licença e créditos em
   `Resources\Runtime-LICENSE.txt` e `Dados\Runtime-LICENSE.txt`.
 - **Componentes de runtime verificados por SHA-256**:
   - Microsoft Direct3D 12 Agility SDK **1.620.2**
@@ -196,7 +196,10 @@ Checklist completo, fluxo de verificação e solução de problemas em
   `.zip` + `SHA256SUMS.txt`.
 - **Avançado**: variáveis de ambiente `LARP_*`, orçamento de streaming/card,
   cache DStorage, MIPs mantidos, diagnósticos de crash, mods nativos, DualSense
-  e perfis de mods.
+  e perfis de mods. A seção **Gráficos do runtime 0.9.1+** traz Raw reflections
+  (`LARP_RR_RAW`), desligar o filtro anisotrópico 16x (`LARP_ANISO_16=0`, que no
+  0.9.x vem ligado por padrão) e a interface ultrawide Series X
+  (`LARP_UW_MAP=plane`).
 - **Logs**: streaming de `launcher.log` com filtro, status do runtime e logs de
   tarefas.
 - **Volante HORI Force**: rotação, telemetria e barras de acelerador/freio
@@ -275,12 +278,15 @@ Configurável em **Configurações → Atualizações automáticas**:
   raiz; depois de conferir, o aplicador faz backup em
   `Backups\Atualizacao-...`, troca o `.exe` e reabre o launcher.
 - **Runtime do BRLauncher**: consulta releases oficiais do upstream
-  `skuza-oss/vodka`, baixa o asset win64, confere SHA-256, extrai e adapta o
-  pacote (executável renomeado para `BRLauncherGame.exe`), aplica sobre
-  `Runtime\BRLauncher` com backup em `Backups\Runtime-...` e preserva
-  `mods\`, DLLs, `settings.ini`, `Dados\`, `Perfis\`, `Backups\` e
-  `Atualizacoes\`. Só aplica com o jogo fechado. Runtime com o marcador
-  `BRLauncher-runtime.brand` não é substituído pelo upstream.
+  `skuza-oss/vodka` nesta ordem: `git.vodka.build` (primário), `git.gtahub.st`
+  (reserva) e GitHub (último recurso, pois passou a responder 451). Baixa o
+  asset win64, confere SHA-256, extrai e adapta o pacote (executável renomeado
+  para `BRLauncherGame.exe`), aplica sobre `Runtime\BRLauncher` com backup em
+  `Backups\Runtime-...` e preserva `mods\`, DLLs, `settings.ini`, `Dados\`,
+  `Perfis\`, `Backups\` e `Atualizacoes\`. Só aplica com o jogo fechado.
+  Runtime com o marcador `BRLauncher-runtime.brand` não é substituído pelo
+  upstream; a verificação apenas informa se há versão nova (ex.:
+  `Upstream v0.9.1 disponível`).
 
 Verificação ao abrir e a cada 6 horas; log em `Dados\Updates\update.log`.
 

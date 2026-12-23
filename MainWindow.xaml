@@ -1673,6 +1673,43 @@
                                         </StackPanel>
                                         <CheckBox x:Name="MfgSwitch" Style="{StaticResource Switch}" Grid.Column="1" />
                                     </Grid>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,2">
+                                        <Rectangle Width="8" Height="2" Fill="{StaticResource CyanBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="GRÁFICOS DO RUNTIME 0.9.1+" Style="{StaticResource Caption}" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <Grid Margin="0,8,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Raw reflections (0.9.1+)" Style="{StaticResource RowLabel}" />
+                                            <TextBlock Text="Reflexos mais nítidos (água/chuva à noite) com DLSS + Ray Reconstruction ligados e reinício do jogo; exige placa NVIDIA RTX (custa ~1,6 FPS e ~200 MB de VRAM)." Style="{StaticResource RowHint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="RawReflectionsSwitch" Style="{StaticResource Switch}" Grid.Column="1" />
+                                    </Grid>
+                                    <Grid Margin="0,8,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Desligar filtro anisotrópico 16x" Style="{StaticResource RowLabel}" />
+                                            <TextBlock Text="No runtime 0.9.x o filtro 16x vem ligado por padrão (ruas/pisos/paredes mais nítidos em ângulos rasos). Marque para usar o nível original do jogo e reinicie." Style="{StaticResource RowHint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="DisableAniso16Switch" Style="{StaticResource Switch}" Grid.Column="1" />
+                                    </Grid>
+                                    <Grid Margin="0,8,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Interface ultrawide Series X" Style="{StaticResource RowLabel}" />
+                                            <TextBlock Text="Plano de UI ultrawide opcional (LARP_UW_MAP=plane) para monitores 21:9/32:9." Style="{StaticResource RowHint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="UltrawidePlaneSwitch" Style="{StaticResource Switch}" Grid.Column="1" />
+                                    </Grid>
                                 </StackPanel>
                             </ContentControl>
                             <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,0">
@@ -2596,7 +2633,7 @@
                     <TextBlock.RenderTransform><ScaleTransform ScaleX="0.82" ScaleY="0.82" /></TextBlock.RenderTransform>
                 </TextBlock>
                 <TextBlock x:Name="IntroSubtitle" Text="GTA VI · VICE CITY" FontFamily="Consolas" FontSize="13" Foreground="#FFB7D9" HorizontalAlignment="Center" Margin="0,8,0,0" />
-                <TextBlock x:Name="IntroStatus" Text="INITIALIZING NEURAL RUNTIME // 1.7" FontFamily="Consolas" FontSize="10" Foreground="#8FEBFF" HorizontalAlignment="Center" Margin="0,24,0,0" />
+                <TextBlock x:Name="IntroStatus" Text="INITIALIZING NEURAL RUNTIME // 1.8" FontFamily="Consolas" FontSize="10" Foreground="#8FEBFF" HorizontalAlignment="Center" Margin="0,24,0,0" />
                 <Border x:Name="IntroLine" Width="260" Height="2" Background="{DynamicResource AccentGradient}" HorizontalAlignment="Center" Margin="0,14,0,0" Opacity="0.2" />
             </StackPanel>
         </Grid>

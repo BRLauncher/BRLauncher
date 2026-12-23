@@ -73,11 +73,13 @@ Runtime/BRLauncher/
   `BRLauncherGame.exe` / `BRLauncher`.
 - **Proteção contra sobrescrita**: enquanto o marcador existir, a atualização
   automática do upstream é desativada para não substituir a build personalizada
-  por uma build sem marca. O launcher ainda permite atualizar manualmente os
-  componentes de runtime via `Runtimes`.
+  por uma build sem marca; a verificação apenas informa a versão disponível no
+  upstream. O launcher ainda permite atualizar manualmente os componentes de
+  runtime via `Runtimes`. O runtime instalado é a v0.9.1 recompilada com o
+  overlay do BRLauncher (marcador e versão em `BRLauncher-runtime.version`).
 - **Atualização do runtime**: quando habilitada para uma instalação sem marca,
-  consulta as releases oficiais (`skuza-oss/vodka`, espelho
-  `git.gtahub.st/skuza/vodka`), baixa `vodka-win64.zip` + `SHA256SUMS.txt`,
+  consulta as releases oficiais (`git.vodka.build/skuza/vodka`, reserva
+  `git.gtahub.st/skuza/vodka`, GitHub por último), baixa `vodka-win64.zip` + `SHA256SUMS.txt`,
   confere o SHA-256, extrai em staging, renomeia o executável para
   `BRLauncherGame.exe` e aplica somente com o jogo fechado, com backup em
   `Backups/Runtime-<antiga>-para-<nova>-<datahora>/`. Mods, DLLs de mods,

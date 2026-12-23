@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>BRLauncher</AssemblyName>
     <RootNamespace>Gta6Launcher</RootNamespace>
-    <Version>1.7.0</Version>
+    <Version>1.8.0</Version>
     <AssemblyTitle>GTA VI — BRLauncher</AssemblyTitle>
     <Product>GTA VI Launcher</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>

@@ -3,6 +3,34 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 o projeto segue versionamento semântico (`MAJOR.MINOR.PATCH`).
 
+## [1.8.0] — 2026-12-23
+
+### Adicionado
+- Runtime próprio recompilado sobre o upstream **VODKA 0.9.1** mantendo o
+  overlay/marca do BRLauncher (logotipo, `BR LAUNCHER`, tema e `BRLauncher-runtime.brand`):
+  raw reflections, filtro anisotrópico 16x, streaming mais rápido ao dirigir,
+  correções de sombras/iluminação de estrada, frame pacing e DLSS 5 ao vivo.
+- Seção **GRÁFICOS DO RUNTIME 0.9.1+** na página **Avançado**: Raw reflections
+  (`LARP_RR_RAW`), desligar filtro anisotrópico 16x (`LARP_ANISO_16=0`, já que
+  no 0.9.x vem ligado por padrão) e interface ultrawide Series X
+  (`LARP_UW_MAP=plane`).
+- A verificação de atualizações passa a consultar primeiro `git.vodka.build`,
+  depois `git.gtahub.st` e o GitHub como última reserva.
+- Com runtime de overlay próprio, a verificação informa a versão do upstream
+  disponível (ex.: `Upstream v0.9.1 disponível`) sem baixar nem substituir o
+  executável — a marca do BRLauncher continua preservada.
+
+### Alterado
+- `LARP_RAIN_FIX` é enviado sempre (`1`/`0`) para o check **Correção de chuva**
+  refletir exatamente o padrão do runtime 0.9.x (ligado por padrão).
+- `shader-replace` do runtime atualizado com os shaders oficiais do 0.9.1
+  (estrada sob faróis e sombras locais), com backup em `Backups\Runtime-0.8.1-para-0.9.1-*`.
+
+### Qualidade
+- `--selftest` confere as novas variáveis `LARP_RR_RAW`, `LARP_ANISO_16=0`,
+  `LARP_UW_MAP=plane` e `LARP_RAIN_FIX` (ligadas e desligadas) e as fontes de
+  release do runtime.
+
 ## [1.7.0] — 2026-12-22
 
 ### Adicionado

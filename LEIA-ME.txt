@@ -293,6 +293,10 @@ só que num só lugar e com interface em português:
         (diagnóstico de crash), correções de clima/chuva, skip intro,
         orçamento de stream/card, mips mantidos, cache DirectStorage,
         DualSense (entrada nativa/SDL, gatilhos, haptics, lightbar).
+      - Gráficos do runtime 0.9.1+: Raw reflections (reflexos nítidos com
+        DLSS + Ray Reconstruction; exige NVIDIA RTX e reiniciar o jogo),
+        desligar filtro anisotrópico 16x (no 0.9.x vem ligado por padrão) e
+        interface ultrawide Series X (LARP_UW_MAP=plane).
       - "Salvar" e "Restaurar padrões".
 
   * JOGAR usa a mesma linha de comando do runtime:
@@ -415,10 +419,13 @@ RUNTIME DO BRLAUNCHER / JOGO (atualizado na 1.6.0):
     executável; dados do runtime em %APPDATA%\BRLauncher (migrados de
     %APPDATA%\app.skuza.vodka) e instalação local antiga renomeada para
     %LOCALAPPDATA%\BRLauncherRuntime.
-  - Fonte oficial das atualizações: github.com/skuza-oss/vodka/releases
-    (espelho git.gtahub.st como reserva), asset vodka-win64.zip +
-    SHA256SUMS.txt. Se a versão instalada for mais nova ou igual, nada é
-    baixado; a versão é lida de BRLauncher-runtime.version.
+  - Fonte oficial das atualizações (1.8.0): releases do upstream skuza/vodka
+    em git.vodka.build (primária), git.gtahub.st (reserva) e GitHub (último
+    recurso), asset vodka-win64.zip + SHA256SUMS.txt. Se a versão instalada
+    for mais nova ou igual, nada é baixado; a versão é lida de
+    BRLauncher-runtime.version. Com runtime de overlay próprio (marcador
+    BRLauncher-runtime.brand), nada é substituído: a verificação apenas
+    informa se o upstream tem versão nova.
   - Aplicação: o pacote é conferido por SHA-256, extraído em staging e
     adaptado — o executável vira BRLauncherGame.exe e o launcher, a
     documentação e os scripts antigos são descartados. Só o núcleo do runtime
@@ -426,6 +433,15 @@ RUNTIME DO BRLAUNCHER / JOGO (atualizado na 1.6.0):
     Backups\Runtime-<antiga>-para-<nova>-<datahora>.
     Mods (mods\, WheelBridge.asi/.ini, ViceHook, Menyoo...), DLLs
     (xinput1_4.dll, dxgi.dll, SDL3.dll, MFG), Dados\ e perfis são preservados.
+
+  - Runtime 0.9.1 (1.8.0): o BRLauncherGame.exe foi recompilado sobre o
+    upstream VODKA 0.9.1 mantendo o overlay/marca do BRLauncher; o
+    shader-replace oficial do 0.9.1 foi aplicado com backup em
+    Backups\Runtime-0.8.1-para-0.9.1-*. Novidades do upstream: raw
+    reflections, filtro anisotrópico 16x (ligado por padrão), streaming mais
+    rápido ao dirigir, correções de sombras e iluminação de estrada, frame
+    pacing e DLSS 5 ao vivo. O launcher envia LARP_RAIN_FIX sempre (1/0) para
+    o check "Correção de chuva" bater com o padrão do runtime 0.9.x.
 
   - Overlay F9/F10 (1.7.0): o BRLauncherGame.exe foi recompilado com o overlay
     modificado (larp-overlay) para mostrar o logotipo neon do BRLauncher, o nome

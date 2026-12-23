@@ -75,6 +75,17 @@ public sealed class LauncherConfig
     public string PrepareMode { get; set; } = "full";       // full | balanced | fast
 
     // ------------------------------------------------------------------
+    //  Opções gráficas do runtime 0.9.x (página "Avançado").
+    //  Todas desligadas por padrão; runtimes anteriores (0.8.x ou mais antigos) as ignoram.
+    // ------------------------------------------------------------------
+    /// <summary>Raw reflections (LARP_RR_RAW=1): reflexos sem filtro denoisados pelo DLSS Ray Reconstruction; exige RTX + DLSS + RR e reiniciar o jogo.</summary>
+    public bool RawReflections { get; set; }
+    /// <summary>Desliga o filtro anisotrópico 16x (LARP_ANISO_16=0). No runtime 0.9.x ele vem ligado por padrão; marcado, volta ao nível original do jogo.</summary>
+    public bool DisableAniso16 { get; set; }
+    /// <summary>Plano de interface ultrawide estilo Series X (LARP_UW_MAP=plane).</summary>
+    public bool UltrawidePlane { get; set; }
+
+    // ------------------------------------------------------------------
     //  Atualizações automáticas (página Configurações).
     // ------------------------------------------------------------------
     /// <summary>URL ou caminho do manifesto de atualização do BRLauncher; vazio = Atualizacoes\manifest.json ao lado do exe.</summary>
