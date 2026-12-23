@@ -272,27 +272,39 @@ public partial class MainWindow : Window
                 CacheDir = _cfg.CacheDir,
                 RainFix = true,
                 RawReflections = true,
-                DisableAniso16 = true,
+                AnisoFilter = "8x",
                 UltrawidePlane = true
             };
             var psi = GameRunner.NewRuntimeStart(probe);
             GameRunner.ApplyCommon(psi, probe);
             var rawOk = psi.Environment.TryGetValue("LARP_RR_RAW", out var raw) && raw == "1";
-            var anisoOk = psi.Environment.TryGetValue("LARP_ANISO_16", out var aniso) && aniso == "0";
+            var anisoOk = psi.Environment.TryGetValue("LARP_ANISO", out var aniso) && aniso == "8x" &&
+                          psi.Environment.TryGetValue("LARP_ANISO_16", out var anisoLegacy) && anisoLegacy == "1";
             var uwOk = psi.Environment.TryGetValue("LARP_UW_MAP", out var uw) && uw == "plane";
             var rainOn = psi.Environment.TryGetValue("LARP_RAIN_FIX", out var rain1) && rain1 == "1";
-            probe.RawReflections = false; probe.DisableAniso16 = false; probe.UltrawidePlane = false; probe.RainFix = false;
+            probe.RawReflections = false; probe.AnisoFilter = "off"; probe.UltrawidePlane = false; probe.RainFix = false;
             var psiOff = GameRunner.NewRuntimeStart(probe);
             GameRunner.ApplyCommon(psiOff, probe);
             var rawOffOk = !psiOff.Environment.ContainsKey("LARP_RR_RAW");
-            var anisoOffOk = !psiOff.Environment.ContainsKey("LARP_ANISO_16");
+            var anisoOffOk = psiOff.Environment.TryGetValue("LARP_ANISO", out var aniso0) && aniso0 == "off" &&
+                             psiOff.Environment.TryGetValue("LARP_ANISO_16", out var anisoLegacy0) && anisoLegacy0 == "0";
             var uwOffOk = !psiOff.Environment.ContainsKey("LARP_UW_MAP");
             var rainOff = psiOff.Environment.TryGetValue("LARP_RAIN_FIX", out var rain0) && rain0 == "0";
-            var managedOk = GameRunner.ManagedVars.Contains("LARP_RR_RAW") && GameRunner.ManagedVars.Contains("LARP_ANISO_16") && GameRunner.ManagedVars.Contains("LARP_UW_MAP") && GameRunner.ManagedVars.Contains("LARP_RAIN_FIX");
-            var switchesOk = RawReflectionsSwitch != null && DisableAniso16Switch != null && UltrawidePlaneSwitch != null;
+            var anisoRatiosOk = true;
+            foreach (var ratio in new[] { "2x", "4x", "8x", "16x" })
+            {
+                probe.AnisoFilter = ratio;
+                var psiRatio = GameRunner.NewRuntimeStart(probe);
+                GameRunner.ApplyCommon(psiRatio, probe);
+                anisoRatiosOk &= psiRatio.Environment.TryGetValue("LARP_ANISO", out var rv) && rv == ratio &&
+                                 psiRatio.Environment.TryGetValue("LARP_ANISO_16", out var rl) && rl == "1";
+            }
+            probe.AnisoFilter = "16x";
+            var managedOk = GameRunner.ManagedVars.Contains("LARP_RR_RAW") && GameRunner.ManagedVars.Contains("LARP_ANISO") && GameRunner.ManagedVars.Contains("LARP_ANISO_16") && GameRunner.ManagedVars.Contains("LARP_UW_MAP") && GameRunner.ManagedVars.Contains("LARP_RAIN_FIX");
+            var switchesOk = RawReflectionsSwitch != null && AnisoFilterCombo != null && AnisoFilterCombo.Items.Count >= 5 && UltrawidePlaneSwitch != null;
             var ver = SystemInfo.RuntimeVersion(_cfg.RuntimeRoot) ?? "?";
-            var ok = rawOk && anisoOk && uwOk && rainOn && rawOffOk && anisoOffOk && uwOffOk && rainOff && managedOk && switchesOk;
-            log.AppendLine($"graficos-0.9: {(ok ? "OK" : "FALHA")} (LARP_RR_RAW={rawOk}/{rawOffOk}, LARP_ANISO_16=0:{anisoOk}/{anisoOffOk}, LARP_UW_MAP=plane={uwOk}/{uwOffOk}, LARP_RAIN_FIX=1/0:{rainOn}/{rainOff}, protegidos={managedOk}, runtime={ver})");
+            var ok = rawOk && anisoOk && anisoRatiosOk && uwOk && rainOn && rawOffOk && anisoOffOk && uwOffOk && rainOff && managedOk && switchesOk;
+            log.AppendLine($"graficos-0.9: {(ok ? "OK" : "FALHA")} (LARP_RR_RAW={rawOk}/{rawOffOk}, LARP_ANISO=8x/off+2x..16x:{anisoOk}/{anisoOffOk}/{anisoRatiosOk}, LARP_UW_MAP=plane={uwOk}/{uwOffOk}, LARP_RAIN_FIX=1/0:{rainOn}/{rainOff}, protegidos={managedOk}, runtime={ver})");
         }
         catch (Exception ex) { log.AppendLine("graficos-0.9: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try
@@ -3254,7 +3266,7 @@ private async Task PrepareLauncherUpdateAsync()
         DsTriggersSwitch.IsChecked = _cfg.DsTriggers;
         DsHapticsSwitch.IsChecked = _cfg.DsHaptics;
         RawReflectionsSwitch.IsChecked = _cfg.RawReflections;
-        DisableAniso16Switch.IsChecked = _cfg.DisableAniso16;
+        SelectTag(AnisoFilterCombo, _cfg.AnisoFilter);
         UltrawidePlaneSwitch.IsChecked = _cfg.UltrawidePlane;
     }
 
@@ -3288,7 +3300,7 @@ private async Task PrepareLauncherUpdateAsync()
         _cfg.DsTriggers = DsTriggersSwitch.IsChecked == true;
         _cfg.DsHaptics = DsHapticsSwitch.IsChecked == true;
         _cfg.RawReflections = RawReflectionsSwitch.IsChecked == true;
-        _cfg.DisableAniso16 = DisableAniso16Switch.IsChecked == true;
+        _cfg.AnisoFilter = SelectedTag(AnisoFilterCombo) is { Length: > 0 } af ? af : "16x";
         _cfg.UltrawidePlane = UltrawidePlaneSwitch.IsChecked == true;
 
         _cfg.Save();
@@ -3312,7 +3324,7 @@ private async Task PrepareLauncherUpdateAsync()
         _cfg.PsInput = "auto"; _cfg.DsTriggers = true; _cfg.DsHaptics = true;
         _cfg.DsTriggerStrength = "strong"; _cfg.DsLightbar = "dynamic";
         _cfg.StreamBudgetMb = null; _cfg.CardBudgetMb = null; _cfg.KeptMipsMb = null; _cfg.DStorageCacheGb = null;
-        _cfg.RawReflections = false; _cfg.DisableAniso16 = false; _cfg.UltrawidePlane = false;
+        _cfg.RawReflections = false; _cfg.AnisoFilter = d.AnisoFilter; _cfg.UltrawidePlane = false;
         _cfg.PrepareMode = "full";
         _cfg.Save();
         LoadAdvancedIntoUi();

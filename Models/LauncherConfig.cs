@@ -80,8 +80,22 @@ public sealed class LauncherConfig
     // ------------------------------------------------------------------
     /// <summary>Raw reflections (LARP_RR_RAW=1): reflexos sem filtro denoisados pelo DLSS Ray Reconstruction; exige RTX + DLSS + RR e reiniciar o jogo.</summary>
     public bool RawReflections { get; set; }
-    /// <summary>Desliga o filtro anisotrópico 16x (LARP_ANISO_16=0). No runtime 0.9.x ele vem ligado por padrão; marcado, volta ao nível original do jogo.</summary>
-    public bool DisableAniso16 { get; set; }
+    /// <summary>Proporção do filtro anisotrópico do runtime 0.9.x (LARP_ANISO): off = padrão do jogo, 2x, 4x, 8x ou 16x (padrão 16x, como no runtime).</summary>
+    public string AnisoFilter { get; set; } = "16x";
+    /// <summary>Campo antigo ("Desligar filtro anisotrópico 16x"): true vira AnisoFilter = "off" ao carregar; nunca gravado.</summary>
+    [JsonInclude]
+    [JsonPropertyName("DisableAniso16")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    private bool? LegacyDisableAniso16
+    {
+        get => null;
+        set
+        {
+            if (value == true) AnisoFilter = "off";
+            if (value != null) _legacyAniso16Present = true;
+        }
+    }
+    private bool _legacyAniso16Present;
     /// <summary>Plano de interface ultrawide estilo Series X (LARP_UW_MAP=plane).</summary>
     public bool UltrawidePlane { get; set; }
 
@@ -165,8 +179,11 @@ public sealed class LauncherConfig
                     loaded.ExpandPortablePaths();
                     loaded.Sanitize();
                     var changed = loaded.UpgradeLegacyPaths();
-                    if (changed || loaded._legacyRuntimeRootPresent)
+                    if (changed || loaded._legacyRuntimeRootPresent || loaded._legacyAniso16Present)
+                    {
+                        loaded._legacyAniso16Present = false;
                         loaded.Save();
+                    }
                     var bundledRuntime = Path.Combine(AppPaths.RuntimeDir, "BRLauncherGame.exe");
                     if (File.Exists(bundledRuntime)) loaded.RuntimeRoot = AppPaths.RuntimeDir;
                     if (string.IsNullOrWhiteSpace(loaded.RuntimeRoot) || string.IsNullOrWhiteSpace(loaded.DataDir) ||
@@ -424,6 +441,14 @@ public sealed class LauncherConfig
         if (CardBudgetMb is <= 0) CardBudgetMb = null;
         if (KeptMipsMb is < 0) KeptMipsMb = null;
         if (DStorageCacheGb is < 0) DStorageCacheGb = null;
+        AnisoFilter = (AnisoFilter ?? "16x").Trim().ToLowerInvariant();
+        AnisoFilter = AnisoFilter switch
+        {
+            "off" or "0" or "false" or "no" => "off",
+            "2" => "2x", "4" => "4x", "8" => "8x",
+            "on" or "1" or "true" or "yes" or "16" => "16x",
+            _ => AnisoFilter is ("2x" or "4x" or "8x" or "16x") ? AnisoFilter : "16x"
+        };
     }
 }
 

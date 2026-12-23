@@ -72,7 +72,7 @@ public static class GameRunner
         "LARP_RESOLUTION", "LARP_DATA_DIR", "LARP_CACHE_DIR", "LARP_GAME_DIR", "LARP_GAME_LANGUAGE", "LARP_LOG",
         "LARP_DLSS_PATH", "LARP_STREAMLINE_DIR", "LARP_FSR_PATH", "LARP_XESS_PATH", "LARP_SHADER_REPLACE",
         "LARP_FIRST_PERSON", "LARP_OVERLAY_THEME", "LARP_PANEL_POSITION", "LARP_OVERLAY_OPACITY", "LARP_MENU_SCALE",
-        "LARP_RR_RAW", "LARP_ANISO_16", "LARP_UW_MAP"
+        "LARP_RR_RAW", "LARP_ANISO", "LARP_ANISO_16", "LARP_UW_MAP"
     };
 
     public static bool IsRunning => ProcessNames.Any(n =>
@@ -240,7 +240,12 @@ public static class GameRunner
 
         // ---- gráficos do runtime 0.9.x (ignorados por runtimes antigos) ----
         if (cfg.RawReflections) Set(psi, "LARP_RR_RAW", "1");
-        if (cfg.DisableAniso16) Set(psi, "LARP_ANISO_16", "0");
+        // Proporção do filtro anisotrópico (off = padrão do jogo, 2x/4x/8x/16x): enviada sempre para
+        // valer sobre o settings.ini do runtime. LARP_ANISO_16 vai junto (0/1) para runtimes 0.9.1
+        // que só conhecem o interruptor antigo de 16x; no runtime novo LARP_ANISO tem prioridade.
+        var aniso = cfg.AnisoFilter is ("off" or "2x" or "4x" or "8x" or "16x") ? cfg.AnisoFilter : "16x";
+        psi.Environment["LARP_ANISO"] = aniso;
+        psi.Environment["LARP_ANISO_16"] = aniso == "off" ? "0" : "1";
         if (cfg.UltrawidePlane) Set(psi, "LARP_UW_MAP", "plane");
 
         // ---- frame generation / mods ----

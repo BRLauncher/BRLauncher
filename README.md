@@ -126,7 +126,9 @@ MIP Bias e trabalhadores de sub-render.
   recursos em `Assets\`, `Fonts\` (Orbitron, SIL OFL 1.1) e `Resources\`.
 - **Runtime próprio**: `Runtime\BRLauncher\BRLauncherGame.exe`, derivado de
   `skuza-oss/vodka` **v0.9.1** (GPL-3.0-or-later) com overlay/marca do
-  BRLauncher, marcado por `BRLauncher-runtime.brand`. Licença e créditos em
+  BRLauncher, marcado por `BRLauncher-runtime.brand`, e com o filtro
+  anisotrópico configurável por proporção (`LARP_ANISO` / `anisotropic_filtering`:
+  `off`, `2x`, `4x`, `8x`, `16x`; padrão `16x`). Licença e créditos em
   `Resources\Runtime-LICENSE.txt` e `Dados\Runtime-LICENSE.txt`.
 - **Componentes de runtime verificados por SHA-256**:
   - Microsoft Direct3D 12 Agility SDK **1.620.2**
@@ -197,9 +199,9 @@ Checklist completo, fluxo de verificação e solução de problemas em
 - **Avançado**: variáveis de ambiente `LARP_*`, orçamento de streaming/card,
   cache DStorage, MIPs mantidos, diagnósticos de crash, mods nativos, DualSense
   e perfis de mods. A seção **Gráficos do runtime 0.9.1+** traz Raw reflections
-  (`LARP_RR_RAW`), desligar o filtro anisotrópico 16x (`LARP_ANISO_16=0`, que no
-  0.9.x vem ligado por padrão) e a interface ultrawide Series X
-  (`LARP_UW_MAP=plane`).
+  (`LARP_RR_RAW`), a proporção do filtro anisotrópico (`LARP_ANISO`: Padrão do
+  jogo, 2x, 4x, 8x ou 16x, padrão 16x; `LARP_ANISO_16` vai junto para
+  compatibilidade) e a interface ultrawide Series X (`LARP_UW_MAP=plane`).
 - **Logs**: streaming de `launcher.log` com filtro, status do runtime e logs de
   tarefas.
 - **Volante HORI Force**: rotação, telemetria e barras de acelerador/freio

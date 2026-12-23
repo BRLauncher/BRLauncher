@@ -151,7 +151,8 @@ o perfil recomendado; a página **Gráficos** permite sobrescrever as opções.
   `LARP_RAIN_FIX`, `LARP_D3D12_DRED`, `LARP_KEPT_MIPS_MB`,
   `LARP_DSTORAGE_CACHE_GB`, `LARP_MFG_UNLOCKER`.
 - Gráficos do runtime 0.9.x: `LARP_RR_RAW=1` (Raw reflections),
-  `LARP_ANISO_16=0` (desliga o filtro 16x, ligado por padrão no 0.9.x) e
+  `LARP_ANISO=off|2x|4x|8x|16x` (proporção do filtro anisotrópico; padrão 16x;
+  `LARP_ANISO_16=0/1` continua junto para compatibilidade) e
   `LARP_UW_MAP=plane` (interface ultrawide Series X).
 - `LARP_NO_MODS` ou `LARP_MODS_DIR`.
 - `LARP_DUALSENSE`, `LARP_DS_SDL`, `LARP_DS_TRIGGERS`, `LARP_DS_HAPTICS`,
@@ -200,9 +201,9 @@ Argumentos do runtime: `run <game.exe> --execute --console <series-s|series-x>
 e valida: nome/hash do processo do runtime, parser de atualizações, layout dos
 botões e menus do Início, tweaks de câmera/Kerosene/Menyoo, marca/ícone/título/
 cores do overlay, variáveis gráficas do runtime 0.9.x (`LARP_RR_RAW`,
-`LARP_ANISO_16`, `LARP_UW_MAP`, `LARP_RAIN_FIX`), junção build+`early_xmas` e
-biblioteca de mods. O resultado é gravado em `Dados\selftest.log`; todas as
-linhas devem terminar em `OK`.
+`LARP_ANISO` em `off`/`2x`/`4x`/`8x`/`16x`, `LARP_ANISO_16`, `LARP_UW_MAP`,
+`LARP_RAIN_FIX`), junção build+`early_xmas` e biblioteca de mods. O resultado é
+gravado em `Dados\selftest.log`; todas as linhas devem terminar em `OK`.
 
 ## 10. Dependências e licenças
 

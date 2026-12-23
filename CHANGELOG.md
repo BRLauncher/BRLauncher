@@ -3,6 +3,31 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 o projeto segue versionamento semântico (`MAJOR.MINOR.PATCH`).
 
+## [1.9.0] — 2026-12-23
+
+### Adicionado
+- Escolha da proporção do **filtro anisotrópico** na página **Avançado**
+  (seção **GRÁFICOS DO RUNTIME 0.9.1+**): **Padrão do jogo (original)**, **2x**,
+  **4x**, **8x** ou **16x** (padrão 16x). O launcher envia `LARP_ANISO`
+  (`off`/`2x`/`4x`/`8x`/`16x`) sempre e mantém `LARP_ANISO_16` (`0`/`1`) para
+  compatibilidade com runtimes 0.9.1 que só conhecem o interruptor de 16x;
+  ambos ficam em `ManagedVars`.
+- Runtime 0.9.1 do BRLauncher recompilado com a proporção configurável: os
+  samplers anisotrópicos estáticos (pré-aquecidos) e dinâmicos do título passam
+  a respeitar `LARP_ANISO` (ou `anisotropic_filtering` no `settings.ini`,
+  valores `off`, `2x`, `4x`, `8x`, `16x`; `LARP_ANISO_16` e `on`/`off`/`1`/`0`
+  continuam aceitos como aliases) e o cache/identidade das pipelines distingue
+  cada proporção (buckets de pipelines aquecidas `offline-pipelines-v3`).
+
+### Alterado
+- Configuração `DisableAniso16` (caixa "Desligar filtro anisotrópico 16x")
+  substituída por `AnisoFilter`; configs antigas com `DisableAniso16: true`
+  são migradas automaticamente para `off` (e `false`/ausente para `16x`).
+
+### Qualidade
+- `--selftest` (`graficos-0.9`) confere `LARP_ANISO` em `off`, `2x`, `4x`, `8x`
+  e `16x`, o `LARP_ANISO_16` correspondente e a presença de ambos em `ManagedVars`.
+
 ## [1.8.0] — 2026-12-23
 
 ### Adicionado

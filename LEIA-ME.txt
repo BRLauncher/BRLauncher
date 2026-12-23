@@ -295,8 +295,9 @@ só que num só lugar e com interface em português:
         DualSense (entrada nativa/SDL, gatilhos, haptics, lightbar).
       - Gráficos do runtime 0.9.1+: Raw reflections (reflexos nítidos com
         DLSS + Ray Reconstruction; exige NVIDIA RTX e reiniciar o jogo),
-        desligar filtro anisotrópico 16x (no 0.9.x vem ligado por padrão) e
-        interface ultrawide Series X (LARP_UW_MAP=plane).
+        proporção do filtro anisotrópico (Padrão do jogo original, 2x, 4x, 8x
+        ou 16x; no 0.9.x o padrão é 16x - LARP_ANISO) e interface ultrawide
+        Series X (LARP_UW_MAP=plane).
       - "Salvar" e "Restaurar padrões".
 
   * JOGAR usa a mesma linha de comando do runtime:
@@ -433,6 +434,15 @@ RUNTIME DO BRLAUNCHER / JOGO (atualizado na 1.6.0):
     Backups\Runtime-<antiga>-para-<nova>-<datahora>.
     Mods (mods\, WheelBridge.asi/.ini, ViceHook, Menyoo...), DLLs
     (xinput1_4.dll, dxgi.dll, SDL3.dll, MFG), Dados\ e perfis são preservados.
+
+  - Filtro anisotrópico configurável (1.9.0): na seção "Gráficos do runtime
+    0.9.1+" da página Avançado, o combo "Filtro anisotrópico" escolhe Padrão
+    do jogo (original), 2x, 4x, 8x ou 16x (padrão). O launcher envia LARP_ANISO
+    (off/2x/4x/8x/16x) e LARP_ANISO_16 (0/1, compatibilidade) e reinicia o
+    jogo para aplicar. O runtime 0.9.1 do BRLauncher foi recompilado para
+    aceitar a proporção nos samplers estáticos e dinâmicos, no settings.ini
+    (anisotropic_filtering) e no F10; o cache de pipelines aquecidas distingue
+    cada proporção. Configs antigas com DisableAniso16=true viram "off".
 
   - Runtime 0.9.1 (1.8.0): o BRLauncherGame.exe foi recompilado sobre o
     upstream VODKA 0.9.1 mantendo o overlay/marca do BRLauncher; o

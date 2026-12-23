@@ -76,7 +76,10 @@ Runtime/BRLauncher/
   por uma build sem marca; a verificação apenas informa a versão disponível no
   upstream. O launcher ainda permite atualizar manualmente os componentes de
   runtime via `Runtimes`. O runtime instalado é a v0.9.1 recompilada com o
-  overlay do BRLauncher (marcador e versão em `BRLauncher-runtime.version`).
+  overlay do BRLauncher e com o filtro anisotrópico configurável por proporção
+  (`LARP_ANISO` / `anisotropic_filtering`: `off`, `2x`, `4x`, `8x`, `16x`;
+  `LARP_ANISO_16` continua aceito como alias de 0/1) (marcador e versão em
+  `BRLauncher-runtime.version`).
 - **Atualização do runtime**: quando habilitada para uma instalação sem marca,
   consulta as releases oficiais (`git.vodka.build/skuza/vodka`, reserva
   `git.gtahub.st/skuza/vodka`, GitHub por último), baixa `vodka-win64.zip` + `SHA256SUMS.txt`,

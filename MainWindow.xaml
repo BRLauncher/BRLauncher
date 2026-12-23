@@ -1694,10 +1694,16 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Desligar filtro anisotrópico 16x" Style="{StaticResource RowLabel}" />
-                                            <TextBlock Text="No runtime 0.9.x o filtro 16x vem ligado por padrão (ruas/pisos/paredes mais nítidos em ângulos rasos). Marque para usar o nível original do jogo e reinicie." Style="{StaticResource RowHint}" TextWrapping="Wrap" />
+                                            <TextBlock Text="Filtro anisotrópico" Style="{StaticResource RowLabel}" />
+                                            <TextBlock Text="Proporção do filtro anisotrópico (nitidez de ruas/pisos/paredes em ângulos rasos). No runtime 0.9.1+ o padrão é 16x; &quot;Padrão do jogo&quot; usa os níveis originais. Reinicie o jogo para aplicar." Style="{StaticResource RowHint}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <CheckBox x:Name="DisableAniso16Switch" Style="{StaticResource Switch}" Grid.Column="1" />
+                                        <ComboBox x:Name="AnisoFilterCombo" Grid.Column="1" MinWidth="190">
+                                            <ComboBoxItem Content="Padrão do jogo (original)" Tag="off" />
+                                            <ComboBoxItem Content="2x" Tag="2x" />
+                                            <ComboBoxItem Content="4x" Tag="4x" />
+                                            <ComboBoxItem Content="8x" Tag="8x" />
+                                            <ComboBoxItem Content="16x (padrão)" Tag="16x" />
+                                        </ComboBox>
                                     </Grid>
                                     <Grid Margin="0,8,0,8">
                                         <Grid.ColumnDefinitions>
@@ -2633,7 +2639,7 @@
                     <TextBlock.RenderTransform><ScaleTransform ScaleX="0.82" ScaleY="0.82" /></TextBlock.RenderTransform>
                 </TextBlock>
                 <TextBlock x:Name="IntroSubtitle" Text="GTA VI · VICE CITY" FontFamily="Consolas" FontSize="13" Foreground="#FFB7D9" HorizontalAlignment="Center" Margin="0,8,0,0" />
-                <TextBlock x:Name="IntroStatus" Text="INITIALIZING NEURAL RUNTIME // 1.8" FontFamily="Consolas" FontSize="10" Foreground="#8FEBFF" HorizontalAlignment="Center" Margin="0,24,0,0" />
+                <TextBlock x:Name="IntroStatus" Text="INITIALIZING NEURAL RUNTIME // 1.9" FontFamily="Consolas" FontSize="10" Foreground="#8FEBFF" HorizontalAlignment="Center" Margin="0,24,0,0" />
                 <Border x:Name="IntroLine" Width="260" Height="2" Background="{DynamicResource AccentGradient}" HorizontalAlignment="Center" Margin="0,14,0,0" Opacity="0.2" />
             </StackPanel>
         </Grid>

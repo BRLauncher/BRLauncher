@@ -43,6 +43,9 @@ Atualizacoes automaticas). Ele cuida de duas coisas:
    - Runtime com o marcador BRLauncher-runtime.brand (overlay/marca propria)
      nao e substituido pelo upstream: a verificacao so informa se ha versao
      nova disponivel.
+   - O runtime do BRLauncher 0.9.1 aceita LARP_ANISO (off, 2x, 4x, 8x, 16x;
+     padrao 16x) e anisotropic_filtering no settings.ini; LARP_ANISO_16=0/1
+     continua aceito como alias de 16x.
    - Verifica a ultima release; se for mais nova que a versao instalada em
      Runtime\BRLauncher, baixa, confere o SHA-256 (SHA256SUMS.txt e digest da
      release), extrai em staging, renomeia o executavel do pacote para
