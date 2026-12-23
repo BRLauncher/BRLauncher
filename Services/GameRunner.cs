@@ -71,7 +71,7 @@ public static class GameRunner
         "LARP_DSTORAGE_CACHE_GB", "LARP_VSYNC", "LARP_NO_TEARING", "LARP_ASYNC_COMPUTE", "LARP_ULTRAWIDE", "LARP_RT",
         "LARP_RESOLUTION", "LARP_DATA_DIR", "LARP_CACHE_DIR", "LARP_GAME_DIR", "LARP_GAME_LANGUAGE", "LARP_LOG",
         "LARP_DLSS_PATH", "LARP_STREAMLINE_DIR", "LARP_FSR_PATH", "LARP_XESS_PATH", "LARP_SHADER_REPLACE",
-        "LARP_FIRST_PERSON", "LARP_OVERLAY_THEME"
+        "LARP_FIRST_PERSON", "LARP_OVERLAY_THEME", "LARP_PANEL_POSITION", "LARP_OVERLAY_OPACITY", "LARP_MENU_SCALE"
     };
 
     public static bool IsRunning => ProcessNames.Any(n =>
@@ -184,8 +184,11 @@ public static class GameRunner
     {
         var root = cfg.RuntimeRoot;
         Set(psi, "LARP_LOG", "info");
-        // Overlay F9/F10 sempre com as cores do BRLauncher (funciona também se o runtime for o oficial).
-        psi.Environment["LARP_OVERLAY_THEME"] = OverlayThemeSpec;
+        // Overlay F9/F10 com as cores do tema atual do BRLauncher (padrão = cores originais do launcher).
+        psi.Environment["LARP_OVERLAY_THEME"] = ThemeService.GetOverlayThemeSpec(cfg);
+        Set(psi, "LARP_PANEL_POSITION", cfg.OverlayPosition);
+        Set(psi, "LARP_OVERLAY_OPACITY", cfg.OverlayOpacity.ToString(CultureInfo.InvariantCulture) + "%");
+        Set(psi, "LARP_MENU_SCALE", cfg.OverlayMenuScale.ToString(CultureInfo.InvariantCulture) + "%");
         psi.Environment["NO_COLOR"] = "1";
         if (cfg.GameExe != null) Set(psi, "LARP_GAME_DIR", cfg.GameDir);
         Set(psi, "LARP_DATA_DIR", cfg.DataDir);

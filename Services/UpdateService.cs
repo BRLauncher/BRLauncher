@@ -93,8 +93,8 @@ public static class UpdateService
     public static string ResolveLauncherFeed(LauncherConfig cfg)
     {
         var env = Environment.GetEnvironmentVariable("BRLAUNCHER_UPDATE_FEED");
-        if (!string.IsNullOrWhiteSpace(env)) return env.Trim();
-        if (!string.IsNullOrWhiteSpace(cfg.UpdateFeed)) return cfg.UpdateFeed.Trim();
+        if (!string.IsNullOrWhiteSpace(env)) return AppPaths.ExpandPortableLocation(env.Trim());
+        if (!string.IsNullOrWhiteSpace(cfg.UpdateFeed)) return AppPaths.ExpandPortableLocation(cfg.UpdateFeed.Trim());
         return DefaultLauncherFeed;
     }
 

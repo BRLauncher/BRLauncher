@@ -10,6 +10,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using Microsoft.Win32;
 using Gta6Launcher.Models;
 using Gta6Launcher.Services;
 
@@ -50,19 +51,16 @@ public partial class MainWindow : Window
     private RuntimeUpdateInfo? _runtimeUpdate;
     private string? _stagedLauncher;
     private ShaderPrepRun? _prepRun;
-    private const int OverlayHotkeyId = 0x4252;
-    private const int WmHotkey = 0x0312;
-    private const uint ModAlt = 0x0001;
-    private const uint VkF3 = 0x72;
-    private const uint VkOverlayF9 = 0x78;
-    private const uint KeyUpFlag = 0x0002;
+    // Overlay em jogo: F9 (desempenho) / F10 (ajustes) são tratados nativamente pelo
+    // BRLauncherGame.exe; o launcher não registra atalho global (o F9 do Menyoo é
+    // desligado em RuntimeTweaksService para F9 ficar exclusivo da overlay).
 
     public MainWindow()
     {
         InitializeComponent();
 
-        _nav = new ToggleButton[] { NavHome, NavGraphics, NavPerf, NavRuntimes, NavMods, NavAdvanced, NavLogs, NavSettings, NavWheel, NavTasks };
-        _pages = new FrameworkElement[] { PageHome, PageGraphics, PagePerf, PageRuntimes, PageMods, PageAdvanced, PageLogs, PageSettings, PageWheel, PageTasks };
+        _nav = new ToggleButton[] { NavHome, NavGraphics, NavPerf, NavRuntimes, NavMods, NavAdvanced, NavLogs, NavSettings, NavWheel, NavThemes, NavTasks };
+        _pages = new FrameworkElement[] { PageHome, PageGraphics, PagePerf, PageRuntimes, PageMods, PageAdvanced, PageLogs, PageSettings, PageWheel, PageThemes, PageTasks };
 
         // cena 3D do herói + tilt 3D interativo nos cartões
         _scene = new SynthScene(HeroScene);
@@ -74,6 +72,8 @@ public partial class MainWindow : Window
         Fx.AttachTilt(TiltChecks, 4, 20);
 
         _cfg = LauncherConfig.Load();
+        ThemeService.ApplyFromConfig(_cfg);
+        BuildThemeUi();
         LoadConfigIntoUi();
         LoadGraphicsIntoUi();
 
@@ -104,41 +104,6 @@ public partial class MainWindow : Window
         _uiReady = true;
     }
 
-    private void RegisterOverlayHotkey()
-    {
-        try
-        {
-            var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
-            source?.AddHook(OverlayHotkeyHook);
-            RegisterHotKey(new WindowInteropHelper(this).Handle, OverlayHotkeyId, ModAlt, VkF3);
-        }
-        catch { }
-    }
-
-    private void UnregisterOverlayHotkey()
-    {
-        try { UnregisterHotKey(new WindowInteropHelper(this).Handle, OverlayHotkeyId); } catch { }
-    }
-
-    private IntPtr OverlayHotkeyHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-    {
-        if (msg == WmHotkey && wParam.ToInt32() == OverlayHotkeyId)
-        {
-            keybd_event((byte)VkOverlayF9, 0, 0, UIntPtr.Zero);
-            keybd_event((byte)VkOverlayF9, 0, KeyUpFlag, UIntPtr.Zero);
-            handled = true;
-        }
-        return IntPtr.Zero;
-    }
-
-    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
-    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll", SetLastError = true)]
-    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
-
-    [System.Runtime.InteropServices.DllImport("user32.dll")]
-    private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         _loadedOnce = true;
@@ -157,7 +122,7 @@ public partial class MainWindow : Window
         _wheelInputTimer.Start();
         _tasksTimer.Start();
         Fx.PlayEnter(PageHome, 7, 18);
-        // ajustes de compatibilidade no runtime/mods (câmera 1ª pessoa sem conflito, menu Kerosene em F4)
+        // ajustes de compatibilidade no runtime/mods (câmera 1ª pessoa sem conflito, menu Kerosene em F4, F9 só overlay)
         RuntimeTweaksService.Apply(_cfg);
         if (_isSelfTest)
         {
@@ -197,7 +162,7 @@ public partial class MainWindow : Window
         try { Directory.CreateDirectory(dir); } catch { }
         log.AppendLine($"BRLauncher selftest {DateTime.Now:u}");
         await Task.Delay(1500);
-        var names = new[] { "Início", "Gráficos", "PC Setup", "Runtimes", "Mods", "Avançado", "Logs", "Configurações", "Volante", "Tarefas" };
+        var names = new[] { "Início", "Gráficos", "PC Setup", "Runtimes", "Mods", "Avançado", "Logs", "Configurações", "Volante", "Temas", "Tarefas" };
         void Shot(string fileName)
         {
             var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap((int)ActualWidth, (int)ActualHeight, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
@@ -286,10 +251,16 @@ public partial class MainWindow : Window
             var brand = System.Text.Encoding.UTF8.GetBytes("BR LAUNCHER");
             var exeHasBrand = exe != null && File.Exists(exe) &&
                               File.ReadAllBytes(exe).AsSpan().IndexOf(brand) >= 0;
-            var specOk = GameRunner.OverlayThemeSpec.Contains("accent=#ff2e9a", StringComparison.Ordinal) &&
-                         GameRunner.OverlayThemeSpec.Contains("bg=#05030f", StringComparison.Ordinal);
+            var spec = ThemeService.GetOverlayThemeSpec(_cfg);
+            var expectedAccent = "accent=" + (_cfg.ThemePreset == "custom"
+                ? ThemeService.ToHex(ThemeService.TryParseColor(_cfg.ThemeAccent) ?? ThemeService.Default.Accent)
+                : ThemeService.ToHex(ThemeService.FindPreset(_cfg.ThemePreset).Accent)).ToLowerInvariant();
+            var specOk = spec.StartsWith("brlauncher;", StringComparison.Ordinal) &&
+                         spec.Contains("bg=#05030f", StringComparison.Ordinal) &&
+                         spec.Contains(expectedAccent, StringComparison.Ordinal) &&
+                         GameRunner.OverlayThemeSpec.Contains("accent=#ff2e9a", StringComparison.Ordinal);
             var ok = custom && exeHasBrand && specOk;
-            log.AppendLine($"overlay: {(ok ? "OK" : "FALHA")} (marca própria={custom}, binário com BR LAUNCHER={exeHasBrand}, cores do BRLauncher no F9/F10={specOk})");
+            log.AppendLine($"overlay: {(ok ? "OK" : "FALHA")} (marca própria={custom}, ícone/título BR LAUNCHER={exeHasBrand}, cores do tema {_cfg.ThemePreset}={specOk}, posição={_cfg.OverlayPosition}, opacidade={_cfg.OverlayOpacity}%, menu={_cfg.OverlayMenuScale}%)");
         }
         catch (Exception ex) { log.AppendLine("overlay: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try
@@ -355,6 +326,7 @@ public partial class MainWindow : Window
             6 => "Logs",
             7 => "Configurações",
             8 => "Volante · Wheel Bridge",
+            9 => "Temas · Cores",
             _ => "Tarefas · Progresso em tempo real"
         };
 
@@ -363,7 +335,8 @@ public partial class MainWindow : Window
         if (index == 4 && changed) RefreshMods();
         if (index == 5 && changed) LoadAdvancedIntoUi();
         if (index == 8 && changed) { WheelStatus.Text = ""; RefreshWheelPage(); }
-        if (index == 9 && changed) { _tasksVersion = -1; RefreshTasksTick(); }
+        if (index == 9 && changed) RefreshThemeUi();
+        if (index == 10 && changed) { _tasksVersion = -1; RefreshTasksTick(); }
     }
 
     private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -1020,6 +993,84 @@ public partial class MainWindow : Window
     private void OpenAdvanced_Click(object sender, RoutedEventArgs e) => TryStart("SystemPropertiesAdvanced.exe");
 
     private void OpenPerfOptions_Click(object sender, RoutedEventArgs e) => TryStart("SystemPropertiesPerformance.exe");
+
+    // ============================================================
+    //  Seletores de pasta / arquivo (Configurações e Mods)
+    // ============================================================
+    /// <summary>Devolve a pasta existente mais próxima do caminho informado (para abrir o diálogo já nela).</summary>
+    private static string? ExistingFolderOrParent(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        try
+        {
+            var path = AppPaths.ExpandPortablePath(raw);
+            if (File.Exists(path)) path = Path.GetDirectoryName(path) ?? "";
+            while (!string.IsNullOrEmpty(path) && !Directory.Exists(path))
+                path = Path.GetDirectoryName(path) ?? "";
+            return string.IsNullOrEmpty(path) ? null : path;
+        }
+        catch { return null; }
+    }
+
+    private void PickFolderInto(TextBox box, string title, string? fallbackDir = null)
+    {
+        var dlg = new OpenFolderDialog { Title = title, Multiselect = false };
+        var start = ExistingFolderOrParent(box.Text) ?? ExistingFolderOrParent(fallbackDir);
+        if (start != null) dlg.InitialDirectory = start;
+        if (dlg.ShowDialog(this) != true) return;
+        box.Text = dlg.FolderName ?? "";
+        if (ConfigStatus != null)
+        {
+            ConfigStatus.Text = "Pasta selecionada — clique em Salvar configurações.";
+            ConfigStatus.Foreground = Muted;
+        }
+    }
+
+    private void BrowseGameDir_Click(object sender, RoutedEventArgs e) =>
+        PickFolderInto(GameDirBox, "Selecionar a pasta do jogo (build)",
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
+
+    private void BrowseExecPack_Click(object sender, RoutedEventArgs e) =>
+        PickFolderInto(ExecPackBox, "Selecionar a pasta do executável (early_xmas)",
+            string.IsNullOrWhiteSpace(GameDirBox.Text) ? _cfg.GameDir : GameDirBox.Text);
+
+    private void BrowseRuntimeRoot_Click(object sender, RoutedEventArgs e) =>
+        PickFolderInto(RuntimeRootBox, "Selecionar a pasta do motor (runtime)", AppPaths.RuntimeDir);
+
+    private void BrowseDataDir_Click(object sender, RoutedEventArgs e) =>
+        PickFolderInto(DataDirBox, "Selecionar a pasta de dados (LARP_DATA_DIR)", Path.Combine(AppPaths.RoamingDir, "data"));
+
+    private void BrowseCacheDir_Click(object sender, RoutedEventArgs e) =>
+        PickFolderInto(CacheDirBox, "Selecionar a pasta de cache (LARP_CACHE_DIR)", Path.Combine(AppPaths.RoamingDir, "cache"));
+
+    private void BrowseModsDir_Click(object sender, RoutedEventArgs e)
+    {
+        var runtime = string.IsNullOrWhiteSpace(RuntimeRootBox.Text) ? AppPaths.RuntimeDir : RuntimeRootBox.Text.Trim();
+        PickFolderInto(ModsDirBox, "Selecionar a pasta de mods", Path.Combine(runtime, "mods"));
+    }
+
+    private void BrowseUpdateFeed_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Selecionar manifesto de atualização (.json)",
+            Filter = "Manifesto de atualização (*.json)|*.json|Todos os arquivos (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        var start = ExistingFolderOrParent(UpdateFeedBox.Text)
+                    ?? ExistingFolderOrParent(_cfg.UpdateFeed)
+                    ?? ExistingFolderOrParent(Path.Combine(AppPaths.Root, "Atualizacoes"));
+        if (start != null) dlg.InitialDirectory = start;
+        if (dlg.ShowDialog(this) != true) return;
+        UpdateFeedBox.Text = dlg.FileName ?? "";
+        UpdateOptionsFromUi(save: true);
+        if (UpdateStatus != null)
+        {
+            UpdateStatus.Text = "Manifesto selecionado: " + Path.GetFileName(dlg.FileName ?? "");
+            UpdateStatus.Foreground = Muted;
+        }
+    }
 
     // ============================================================
     //  Configurações
@@ -1839,20 +1890,40 @@ public partial class MainWindow : Window
         _ = InstallRuntimeUpdateAsync(auto: true);
     }
 
-    private async Task<bool> RunUpdateCheckAsync(bool manual)
+        private async Task<bool> RunUpdateCheckAsync(bool manual)
     {
         if (_updateCheckRunning || _updatesBusy) return false;
         _updateCheckRunning = true;
-        if (manual) UpdateStatus.Text = "Verificando atualizações do BRLauncher e do runtime BRLauncher…";
+        var task = TaskCenter.Begin(manual ? "Verificar atualizações" : "Verificar atualizações (automático)", "UPDATE");
+        task.Report(5, "Consultando manifesto do BRLauncher e release do runtime...");
+        if (manual) UpdateStatus.Text = "Verificando atualizações do BRLauncher e do runtime BRLauncher...";
+        HomeStatus.Text = "Verificando atualizações...";
+        HomeStatus.Foreground = ScanProgressBrush;
         UpdateUpdateButtonsState();
         try
         {
+            task.Report(15, "Consultando BRLauncher e runtime BRLauncher em paralelo...");
             var lTask = UpdateService.CheckLauncherAsync(_cfg);
             var rTask = UpdateService.CheckRuntimeAsync(_cfg);
+            var progressTask = Task.Run(async () =>
+            {
+                var pct = 18.0;
+                while (!lTask.IsCompleted || !rTask.IsCompleted)
+                {
+                    pct = Math.Min(85, pct + 4);
+                    var parts = new List<string>();
+                    parts.Add(lTask.IsCompleted ? "BRLauncher OK" : "BRLauncher...");
+                    parts.Add(rTask.IsCompleted ? "runtime OK" : "runtime...");
+                    task.Report(pct, "Aguardando resposta: " + string.Join(" • ", parts));
+                    await Task.Delay(350).ConfigureAwait(false);
+                }
+            });
             await Task.WhenAll(lTask, rTask);
+            await progressTask;
 
             var (linfo, lerr, lnotconfigured) = lTask.Result;
             var (rinfo, rerr) = rTask.Result;
+            task.Report(90, "Processando resultado da verificação...");
             if (linfo?.Version != _launcherUpdate?.Version)
             {
                 _launcherUpdate = linfo;
@@ -1887,12 +1958,24 @@ public partial class MainWindow : Window
             if (rinfo != null && !string.IsNullOrWhiteSpace(rinfo.Notes)) notes.Add($"Runtime BRLauncher {rinfo.Version}:\n{Shorten(rinfo.Notes.Trim(), 700)}");
             UpdateNotes.Text = string.Join("\n\n", notes);
             UpdateNotes.Visibility = notes.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            var summary = (linfo != null || rinfo != null)
+                ? $"Atualizações encontradas: {(linfo != null ? "BRLauncher " + linfo.Version : "")}{(linfo != null && rinfo != null ? " • " : "")}{(rinfo != null ? "Runtime " + rinfo.Version : "")}"
+                : "Nenhuma atualização encontrada.";
+            if (!string.IsNullOrWhiteSpace(lerr) || !string.IsNullOrWhiteSpace(rerr))
+                summary += " (alguma fonte falhou; veja Configurações/Atualizações)";
+            task.Complete(summary);
+            HomeStatus.Text = summary;
+            HomeStatus.Foreground = (linfo != null || rinfo != null) ? Good : Muted;
             return true;
         }
         catch (Exception ex)
         {
             if (manual) UpdateStatus.Text = "Falha ao verificar atualizações: " + ex.Message;
             UpdateService.Log("falha na verificação: " + ex.Message);
+            task.Fail("Falha ao verificar atualizações: " + ex.Message);
+            HomeStatus.Text = "Falha ao verificar atualizações.";
+            HomeStatus.Foreground = Bad;
             return false;
         }
         finally
@@ -1902,8 +1985,7 @@ public partial class MainWindow : Window
             ShowUpdateBadge();
         }
     }
-
-    private async Task PrepareLauncherUpdateAsync()
+private async Task PrepareLauncherUpdateAsync()
     {
         if (_launcherUpdate == null || _updatesBusy || _stagedLauncher != null) return;
         var info = _launcherUpdate;
@@ -2812,6 +2894,174 @@ public partial class MainWindow : Window
     }
 
     // ============================================================
+    //  Instalação de mod por link do GitHub (somente GitHub, com SHA-256)
+    // ============================================================
+    private async void ModsInstallFromGitHub_Click(object sender, RoutedEventArgs e)
+    {
+        if (_modsLibraryBusy)
+        {
+            ShowInfo("Aguarde terminar a operação atual de mods.");
+            return;
+        }
+        var link = (GitHubModLinkBox.Text ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(link))
+        {
+            GitHubModStatus.Text = "Informe o link do mod no GitHub (repositório ou release).";
+            GitHubModStatus.Foreground = Warn;
+            return;
+        }
+        if (GameRunner.IsRunning)
+        {
+            ShowInfo("Feche o jogo antes de instalar mods.");
+            return;
+        }
+
+        var answer = MessageBox.Show(this,
+            "Instalar mod a partir deste link do GitHub?\n\n" + link + "\n\nO BRLauncher vai baixar apenas do github.com, conferir SHA-256 quando publicado, verificar os arquivos e instalar na pasta mods com backup.",
+            "BRLauncher", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        _modsLibraryBusy = true;
+        var task = TaskCenter.Begin("Instalar mod do GitHub", "MODS");
+        GitHubModStatus.Text = "Consultando release no GitHub...";
+        GitHubModStatus.Foreground = Muted;
+        try
+        {
+            var res = await Task.Run(() => GitHubModInstallService.InstallAsync(_cfg, link, new Progress<UpdateProgress>(p =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    GitHubModStatus.Text = p.Message;
+                    task.Report(p.Percent, p.Message);
+                });
+            }), CancellationToken.None));
+
+            RefreshMods();
+            RefreshModsLibrary();
+            if (res.Ok)
+            {
+                var warn = res.Warnings.Count > 0 ? " Avisos: " + string.Join(" | ", res.Warnings) : "";
+                GitHubModStatus.Text = "✅ " + res.Message + (string.IsNullOrWhiteSpace(res.Sha256) ? "" : " SHA-256: " + res.Sha256[..12] + "…") + warn;
+                GitHubModStatus.Foreground = Good;
+                task.Complete(res.Message);
+                ShowInfo(res.Message + "\n\nPasta: " + res.InstalledPath + (res.InstalledFiles.Count > 0 ? "\nArquivos: " + string.Join(", ", res.InstalledFiles.Select(Path.GetFileName)) : "") + warn);
+            }
+            else
+            {
+                GitHubModStatus.Text = "❌ " + res.Message;
+                GitHubModStatus.Foreground = Bad;
+                task.Fail(res.Message);
+                ShowInfo(res.Message);
+            }
+        }
+        catch (Exception ex)
+        {
+            GitHubModStatus.Text = "❌ Falha: " + ex.Message;
+            GitHubModStatus.Foreground = Bad;
+            task.Fail(ex.Message);
+            ShowInfo("Falha ao instalar mod do GitHub: " + ex.Message);
+        }
+        finally
+        {
+            _modsLibraryBusy = false;
+        }
+    }
+
+    // ============================================================
+    //  Instalar mod de arquivo local (.zip/.asi/.dll)
+    // ============================================================
+    private void ModsBrowseLocal_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Selecionar arquivo do mod (.zip, .asi ou .dll)",
+            Filter = "Mods (*.zip;*.asi;*.dll)|*.zip;*.asi;*.dll|Pacotes ZIP (*.zip)|*.zip|Mods ASI/DLL (*.asi;*.dll)|*.asi;*.dll|Todos os arquivos (*.*)|*.*",
+            CheckFileExists = true,
+            Multiselect = false
+        };
+        var start = ExistingFolderOrParent(LocalModFileBox.Text)
+                    ?? ExistingFolderOrParent(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"));
+        if (start != null) dlg.InitialDirectory = start;
+        if (dlg.ShowDialog(this) != true) return;
+        LocalModFileBox.Text = dlg.FileName ?? "";
+        LocalModStatus.Text = "Arquivo selecionado — clique em Instalar arquivo.";
+        LocalModStatus.Foreground = Muted;
+    }
+
+    private async void ModsInstallLocal_Click(object sender, RoutedEventArgs e)
+    {
+        if (_modsLibraryBusy)
+        {
+            ShowInfo("Aguarde terminar a operação atual de mods.");
+            return;
+        }
+        var file = (LocalModFileBox.Text ?? "").Trim();
+        if (string.IsNullOrWhiteSpace(file) || !File.Exists(file))
+        {
+            LocalModStatus.Text = "Escolha um arquivo .zip, .asi ou .dll.";
+            LocalModStatus.Foreground = Warn;
+            return;
+        }
+        if (GameRunner.IsRunning)
+        {
+            ShowInfo("Feche o jogo antes de instalar mods.");
+            return;
+        }
+
+        var answer = MessageBox.Show(this,
+            $"Instalar mod a partir do arquivo?\n\n{Path.GetFileName(file)}\n\nO BRLauncher valida o conteúdo, faz backup dos arquivos substituídos em Backups\\ModsInstall_<datahora>\\ e instala na pasta mods do runtime.",
+            "BRLauncher", MessageBoxButton.YesNo, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.Yes) return;
+
+        _modsLibraryBusy = true;
+        if (LocalModInstallButton != null) LocalModInstallButton.IsEnabled = false;
+        var task = TaskCenter.Begin("Instalar mod de arquivo", "MODS");
+        LocalModStatus.Text = "Verificando e instalando arquivo...";
+        LocalModStatus.Foreground = Muted;
+        try
+        {
+            var res = await GitHubModInstallService.InstallLocalFileAsync(_cfg, file, new Progress<UpdateProgress>(p =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    LocalModStatus.Text = p.Message;
+                    task.Report(p.Percent, p.Message);
+                });
+            }));
+
+            RefreshMods();
+            RefreshModsLibrary();
+            if (res.Ok)
+            {
+                LocalModStatus.Text = "✅ " + res.Message;
+                LocalModStatus.Foreground = Good;
+                task.Complete(res.Message);
+                ShowInfo(res.Message + "\n\nPasta: " + res.InstalledPath
+                    + (res.InstalledFiles.Count > 0 ? "\nArquivos: " + string.Join(", ", res.InstalledFiles.Select(Path.GetFileName)) : ""));
+            }
+            else
+            {
+                LocalModStatus.Text = "❌ " + res.Message;
+                LocalModStatus.Foreground = Bad;
+                task.Fail(res.Message);
+                ShowInfo(res.Message);
+            }
+        }
+        catch (Exception ex)
+        {
+            LocalModStatus.Text = "❌ Falha: " + ex.Message;
+            LocalModStatus.Foreground = Bad;
+            task.Fail(ex.Message);
+            ShowInfo("Falha ao instalar mod do arquivo: " + ex.Message);
+        }
+        finally
+        {
+            _modsLibraryBusy = false;
+            if (LocalModInstallButton != null) LocalModInstallButton.IsEnabled = true;
+        }
+    }
+
+    // ============================================================
     //  Biblioteca de mods do BRLauncher (pasta Mods\)
     // ============================================================
     private void RefreshModsLibrary()
@@ -2934,6 +3184,7 @@ public partial class MainWindow : Window
         LazyPipelinesSwitch.IsChecked = _cfg.LazyPipelines;
         MfgSwitch.IsChecked = _cfg.UseMfgUnlocker;
         PerfOverlaySwitch.IsChecked = _cfg.PerfOverlay;
+        OverlayEnableSwitch.IsChecked = _cfg.PerfOverlay;
         HideBannerSwitch.IsChecked = _cfg.HidePipelineBanner;
         DredSwitch.IsChecked = _cfg.GpuCrashDiagnostics;
         WeatherSwitch.IsChecked = _cfg.WeatherFix;
@@ -2964,6 +3215,7 @@ public partial class MainWindow : Window
         _cfg.LazyPipelines = LazyPipelinesSwitch.IsChecked == true;
         _cfg.UseMfgUnlocker = MfgSwitch.IsChecked == true;
         _cfg.PerfOverlay = PerfOverlaySwitch.IsChecked == true;
+        OverlayEnableSwitch.IsChecked = _cfg.PerfOverlay;
         _cfg.HidePipelineBanner = HideBannerSwitch.IsChecked == true;
         _cfg.GpuCrashDiagnostics = DredSwitch.IsChecked == true;
         _cfg.WeatherFix = WeatherSwitch.IsChecked == true;
@@ -2988,7 +3240,7 @@ public partial class MainWindow : Window
         var d = new LauncherConfig();
         _cfg.DlssPreset = d.DlssPreset; _cfg.DlssInt8 = d.DlssInt8; _cfg.MipBias = null;
         _cfg.SubrenderWorkers = 0; _cfg.LazyPipelines = false; _cfg.UseMfgUnlocker = true;
-        _cfg.PerfOverlay = false; _cfg.HidePipelineBanner = false; _cfg.GpuCrashDiagnostics = false;
+        _cfg.PerfOverlay = d.PerfOverlay; OverlayEnableSwitch.IsChecked = _cfg.PerfOverlay; _cfg.HidePipelineBanner = false; _cfg.GpuCrashDiagnostics = false;
         _cfg.WeatherFix = false; _cfg.RainFix = false; _cfg.SkipIntro = true;
         _cfg.PsInput = "auto"; _cfg.DsTriggers = true; _cfg.DsHaptics = true;
         _cfg.DsTriggerStrength = "strong"; _cfg.DsLightbar = "dynamic";
@@ -3064,5 +3316,239 @@ public partial class MainWindow : Window
             Process.Start(psi);
         }
         catch { }
+    }
+
+    // ============================================================
+    //  Temas e cores (p?gina Temas)
+    // ============================================================
+    private static readonly string[] ThemePaletteHex =
+    [
+        "#FF2E9A", "#FF5FA2", "#FF8A3D", "#FFD166", "#FFE08A",
+        "#FF4D6D", "#FF6B84", "#E84393", "#B06CFF", "#8A5CFF",
+        "#4D8DFF", "#00E5FF", "#00C8FF", "#6DEEFF", "#38E0C4",
+        "#39FF88", "#3BE08F", "#00C96B", "#B8FF3C", "#A6FF3D",
+        "#7CFFB2", "#A8FFD0", "#9CF3FF", "#AFC8FF", "#D8B8FF",
+        "#FFC89A", "#FFB0C0", "#E6FFAD", "#FFFFFF", "#C7C2E8",
+        "#1A123F", "#120C2D", "#0B0720", "#05030F", "#2A0C4A"
+    ];
+
+    private void BuildThemeUi()
+    {
+        var swatchStyle = (Style)FindResource("ThemeSwatchButton");
+
+        ThemePresetsPanel.Children.Clear();
+        foreach (var preset in ThemeService.Presets)
+        {
+            var btn = new Button
+            {
+                Style = swatchStyle,
+                Background = new SolidColorBrush(preset.Accent),
+                Foreground = ContrastText(preset.Accent),
+                Content = preset.Name,
+                Tag = preset.Id,
+                ToolTip = preset.Description
+            };
+            btn.Click += (_, _) => ThemeSelectPreset(preset.Id);
+            ThemePresetsPanel.Children.Add(btn);
+        }
+
+        ThemePalettePanel.Children.Clear();
+        foreach (var hex in ThemePaletteHex)
+        {
+            var color = ThemeService.TryParseColor(hex) ?? Colors.White;
+            var btn = new Button
+            {
+                Style = swatchStyle,
+                Background = new SolidColorBrush(color),
+                Width = 34,
+                Height = 34,
+                Padding = new Thickness(0),
+                Margin = new Thickness(0, 0, 8, 8),
+                ToolTip = hex,
+                Tag = hex
+            };
+            btn.Click += (_, _) =>
+            {
+                ThemeHexBox.Text = hex;
+                SetThemePickPreview(color);
+                ThemeApplyCustomColor(color);
+            };
+            ThemePalettePanel.Children.Add(btn);
+        }
+
+        RefreshThemeUi();
+        LoadOverlayIntoUi();
+    }
+
+    private void RefreshThemeUi()
+    {
+        var id = ( _cfg.ThemePreset ?? "default").Trim().ToLowerInvariant();
+        string name, desc, hex;
+        var color = ThemeService.Default.Accent;
+
+        if (id == "custom")
+        {
+            color = ThemeService.TryParseColor(_cfg.ThemeAccent) ?? ThemeService.Default.Accent;
+            hex = ThemeService.ToHex(color);
+            name = "Personalizado";
+            desc = "Cor escolhida na paleta ou informada em HEX; mant?m o mesmo layout do launcher.";
+        }
+        else
+        {
+            var p = ThemeService.FindPreset(id);
+            color = p.Accent;
+            hex = ThemeService.ToHex(color);
+            name = p.Name;
+            desc = p.Description;
+        }
+
+        SetThemePreview(ThemeCurrentPreview, color);
+        SetThemePickPreview(color);
+        ThemeCurrentName.Text = name;
+        ThemeCurrentDesc.Text = desc;
+        ThemeCurrentHex.Text = "Cor de destaque: " + hex;
+        ThemeHexBox.Text = hex;
+
+        foreach (var btn in ThemePresetsPanel.Children.OfType<Button>())
+            btn.Opacity = string.Equals(btn.Tag as string, id, StringComparison.OrdinalIgnoreCase) ? 1 : 0.78;
+    }
+
+    private static void SetThemePreview(Border border, System.Windows.Media.Color color)
+    {
+        if (border.Background is SolidColorBrush b && !b.IsFrozen) b.Color = color;
+        else border.Background = new SolidColorBrush(color);
+    }
+
+    private void SetThemePickPreview(System.Windows.Media.Color color) => SetThemePreview(ThemePickPreview, color);
+
+    private static Brush ContrastText(System.Windows.Media.Color c)
+    {
+        var lum = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
+        return new SolidColorBrush(lum > 165 ? System.Windows.Media.Color.FromRgb(0x12, 0x0C, 0x2D) : Colors.White);
+    }
+
+    private void ThemeSelectPreset(string id)
+    {
+        var p = ThemeService.FindPreset(id);
+        ThemeService.ApplyPreset(p);
+        _cfg.ThemePreset = p.Id;
+        _cfg.ThemeAccent = ThemeService.ToHex(p.Accent);
+        _cfg.Save();
+        RefreshThemeUi();
+        ThemeStatus.Text = "Tema aplicado: " + p.Name + " (" + ThemeService.ToHex(p.Accent) + ")";
+        var task = TaskCenter.Begin("Aplicar tema " + p.Name, "TEMA");
+        task.Complete("Tema " + p.Name + " aplicado e salvo; layout original preservado.");
+    }
+
+    private void ThemeApplyCustomColor(System.Windows.Media.Color color)
+    {
+        ThemeService.ApplyCustom(color);
+        var hex = ThemeService.ToHex(color);
+        _cfg.ThemePreset = "custom";
+        _cfg.ThemeAccent = hex;
+        _cfg.Save();
+        RefreshThemeUi();
+        ThemeStatus.Text = "Cor personalizada aplicada: " + hex + " (salva para pr?ximas aberturas).";
+        var task = TaskCenter.Begin("Aplicar cor " + hex, "TEMA");
+        task.Complete("Cor " + hex + " aplicada ao launcher e salva no config.");
+    }
+
+    private void ThemeApplyCustom_Click(object sender, RoutedEventArgs e)
+    {
+        var color = ThemeService.TryParseColor(ThemeHexBox.Text);
+        if (color == null)
+        {
+            ThemeStatus.Text = "Cor inv?lida. Use um c?digo HEX como #39FF88 ou 39FF88.";
+            ThemeStatus.Foreground = Bad;
+            return;
+        }
+        ThemeStatus.Foreground = Muted;
+        SetThemePickPreview(color.Value);
+        ThemeApplyCustomColor(color.Value);
+    }
+
+    private void ThemePreviewHex_Click(object sender, RoutedEventArgs e)
+    {
+        var color = ThemeService.TryParseColor(ThemeHexBox.Text);
+        if (color == null)
+        {
+            ThemeStatus.Text = "Cor inv?lida. Use um c?digo HEX como #39FF88 ou 39FF88.";
+            ThemeStatus.Foreground = Bad;
+            return;
+        }
+        ThemeStatus.Foreground = Muted;
+        SetThemePickPreview(color.Value);
+        ThemeStatus.Text = "Pr?via: " + ThemeService.ToHex(color.Value) + ". Clique em \"Aplicar cor\" para salvar.";
+    }
+
+        private void ThemeOpenPalette_Click(object sender, RoutedEventArgs e)
+    {
+        var current = ThemeService.TryParseColor(_cfg.ThemePreset == "custom" ? _cfg.ThemeAccent : null)
+                      ?? ThemeService.FindPreset(_cfg.ThemePreset).Accent;
+        var picker = new ColorPickerDialog(current) { Owner = this };
+        if (picker.ShowDialog() != true) return;
+        ThemeHexBox.Text = ThemeService.ToHex(picker.SelectedColor);
+        SetThemePickPreview(picker.SelectedColor);
+        ThemeApplyCustomColor(picker.SelectedColor);
+    }
+
+private void ThemeReset_Click(object sender, RoutedEventArgs e) => ThemeSelectPreset("default");
+
+    // ============================================================
+    //  Overlay F9/F10 do BRLauncher (cores e ícone do launcher)
+    // ============================================================
+    private void LoadOverlayIntoUi()
+    {
+        OverlayEnableSwitch.IsChecked = _cfg.PerfOverlay;
+        SelectTag(OverlayPositionCombo, _cfg.OverlayPosition);
+        SelectTag(OverlayOpacityCombo, _cfg.OverlayOpacity.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        SelectTag(OverlayMenuScaleCombo, _cfg.OverlayMenuScale.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
+
+    private void OverlayEnable_Click(object sender, RoutedEventArgs e) =>
+        PerfOverlaySwitch.IsChecked = OverlayEnableSwitch.IsChecked;
+
+    private void OverlaySave_Click(object sender, RoutedEventArgs e)
+    {
+        var task = TaskCenter.Begin("Configurar overlay F9/F10", "OVERLAY");
+        task.Report(20, "Validando posição, opacidade e escala...");
+        var position = SelectedTag(OverlayPositionCombo) is { Length: > 0 } pos ? pos : "top-left";
+        var opacity = int.TryParse(SelectedTag(OverlayOpacityCombo), out var op) ? Math.Clamp(op, 40, 100) : 80;
+        var scale = int.TryParse(SelectedTag(OverlayMenuScaleCombo), out var sc) ? Math.Clamp(sc, 75, 115) : 100;
+        var enabled = OverlayEnableSwitch.IsChecked == true;
+
+        task.Report(55, "Gravando configuração da overlay e paleta do tema...");
+        _cfg.PerfOverlay = enabled;
+        PerfOverlaySwitch.IsChecked = enabled;
+        _cfg.OverlayPosition = position;
+        _cfg.OverlayOpacity = opacity;
+        _cfg.OverlayMenuScale = scale;
+        _cfg.Save();
+
+        task.Report(85, "Aplicando cores do tema e ícone BR LAUNCHER ao runtime...");
+        var spec = ThemeService.GetOverlayThemeSpec(_cfg);
+        LoadOverlayIntoUi();
+        OverlayStatus.Text = "Overlay salva: " + (enabled ? "ligada" : "desligada") +
+                             " · " + position + " · opacidade " + opacity + "% · menu F10 " + scale + "% · cor " +
+                             (spec.Contains("accent=") ? spec.Split("accent=")[1].Split(';')[0] : "#FF2E9A") +
+                             ". Reinicie o jogo para aplicar.";
+        OverlayStatus.Foreground = Good;
+        task.Complete("Overlay F9/F10 configurada com o tema e o ícone do BRLauncher. Reinicie o jogo para aplicar.");
+    }
+
+    private void OverlayReset_Click(object sender, RoutedEventArgs e)
+    {
+        var task = TaskCenter.Begin("Restaurar overlay padrão", "OVERLAY");
+        task.Report(40, "Gravando posição, opacidade e escala padrão...");
+        var d = new LauncherConfig();
+        _cfg.PerfOverlay = d.PerfOverlay;
+        _cfg.OverlayPosition = d.OverlayPosition;
+        _cfg.OverlayOpacity = d.OverlayOpacity;
+        _cfg.OverlayMenuScale = d.OverlayMenuScale;
+        _cfg.Save();
+        LoadOverlayIntoUi();
+        OverlayStatus.Text = "Padrão restaurado: F9/F10 desligada, superior esquerdo, 80% de opacidade, menu 100%.";
+        OverlayStatus.Foreground = Warn;
+        task.Complete("Overlay restaurada para o padrão do BRLauncher.");
     }
 }

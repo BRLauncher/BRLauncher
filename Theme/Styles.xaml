@@ -194,12 +194,12 @@
                         <!-- linha de acento no topo -->
                         <Rectangle Height="2" Width="42" HorizontalAlignment="Left" VerticalAlignment="Top"
                                    Margin="16,-1,0,0" RadiusX="1" RadiusY="1"
-                                   Fill="{StaticResource AccentGradientSoft}" />
+                                   Fill="{DynamicResource AccentGradientSoft}" />
 
                         <!-- brackets de canto -->
                         <Path Data="M0,9 L0,0 L9,0" Stroke="{StaticResource CyanBrush}" StrokeThickness="1.6"
                               HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-1,-1,0,0" />
-                        <Path Data="M9,9 L9,0 L0,0" Stroke="{StaticResource PinkBrush}" StrokeThickness="1.6"
+                        <Path Data="M9,9 L9,0 L0,0" Stroke="{DynamicResource PinkBrush}" StrokeThickness="1.6"
                               HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-1,-1,0" />
                         <Path Data="M0,0 L0,9 L9,9" Stroke="{StaticResource PurpleBrush}" StrokeThickness="1.6"
                               HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-1,0,0,-1" />
@@ -236,7 +236,7 @@
                         <Grid.RenderTransform>
                             <ScaleTransform ScaleX="1" ScaleY="1" />
                         </Grid.RenderTransform>
-                        <Border x:Name="Bd" CornerRadius="8" Background="{StaticResource AccentGradient}">
+                        <Border x:Name="Bd" CornerRadius="8" Background="{DynamicResource AccentGradient}">
                             <Grid>
                                 <Rectangle Height="1" VerticalAlignment="Top" Fill="#55FFFFFF" Margin="8,0" />
                                 <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -361,7 +361,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource PinkBrush}" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource PinkBrush}" />
                             <Setter TargetName="Bd" Property="Background" Value="#FF1D1546" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
@@ -695,7 +695,7 @@
                         <Border x:Name="Bd" CornerRadius="8" Background="#081B1738"
                                 BorderBrush="Transparent" BorderThickness="1,1,1,1" />
                         <Rectangle x:Name="Bar" Width="3" Height="22" RadiusX="1.5" RadiusY="1.5"
-                                   HorizontalAlignment="Left" Fill="{StaticResource AccentGradient}"
+                                   HorizontalAlignment="Left" Fill="{DynamicResource AccentGradient}"
                                    Visibility="Collapsed">
                             <Rectangle.Effect>
                                 <DropShadowEffect Color="#FF2E9A" BlurRadius="12" ShadowDepth="0" Opacity="0.9" />
@@ -710,10 +710,40 @@
                             <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{StaticResource NavActiveBg}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavActiveBg}" />
                             <Setter TargetName="Bd" Property="BorderBrush" Value="#4DFF2E9A" />
                             <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
                             <Setter Property="Foreground" Value="White" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Botão de amostra de cor (página Temas) -->
+    <Style x:Key="ThemeSwatchButton" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="0,0,10,10" />
+        <Setter Property="Padding" Value="14,9" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="FontFamily" Value="Bahnschrift, Segoe UI" />
+        <Setter Property="FontSize" Value="11.5" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" CornerRadius="8" Background="{TemplateBinding Background}"
+                            BorderBrush="#55FFFFFF" BorderThickness="1" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="White" />
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.9" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Bd" Property="Opacity" Value="0.7" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -727,7 +757,7 @@
         <Setter Property="Background" Value="{StaticResource Surface2Brush}" />
         <Setter Property="BorderBrush" Value="{StaticResource BorderBrush2}" />
         <Setter Property="CaretBrush" Value="{StaticResource CyanBrush}" />
-        <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}" />
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}" />
         <Setter Property="FontSize" Value="12.5" />
         <Setter Property="Height" Value="36" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -907,8 +937,8 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background" Value="#3A124E" />
-                            <Setter TargetName="Track" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
-                            <Setter TargetName="Knob" Property="Background" Value="{StaticResource AccentGradient}" />
+                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Knob" Property="Background" Value="{DynamicResource AccentGradient}" />
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                             <Setter TargetName="Knob" Property="Margin" Value="0,0,2,0" />
                         </Trigger>
@@ -924,7 +954,7 @@
     <!-- Barra -->
     <Style x:Key="Bar" TargetType="ProgressBar">
         <Setter Property="Height" Value="6" />
-        <Setter Property="Foreground" Value="{StaticResource AccentGradient}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentGradient}" />
         <Setter Property="Background" Value="#1A1240" />
         <Setter Property="Template">
             <Setter.Value>

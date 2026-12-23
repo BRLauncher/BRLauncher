@@ -52,7 +52,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- ================= SIDEBAR ================= -->
-            <Border Grid.Column="0" Background="{StaticResource SidebarBg}"
+            <Border Grid.Column="0" Background="{DynamicResource SidebarBg}"
                     BorderBrush="#231A50" BorderThickness="0,0,1,0">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -64,7 +64,7 @@
                     <!-- marca -->
                     <StackPanel Grid.Row="0" Margin="18,20,18,14">
                         <StackPanel Orientation="Horizontal">
-                            <Border Width="44" Height="44" CornerRadius="10" Background="{StaticResource AccentGradient}">
+                            <Border Width="44" Height="44" CornerRadius="10" Background="{DynamicResource AccentGradient}">
                                 <Border.Effect>
                                     <DropShadowEffect Color="#FF2E9A" BlurRadius="20" ShadowDepth="0" Opacity="0.65" />
                                 </Border.Effect>
@@ -82,7 +82,7 @@
                                     </TextBlock.Effect>
                                 </TextBlock>
                                 <TextBlock Text="GTA VI · VICE CITY" FontSize="10" FontWeight="SemiBold"
-                                           Foreground="{StaticResource AccentSoftBrush}" />
+                                           Foreground="{DynamicResource AccentSoftBrush}" />
                             </StackPanel>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="2,12,0,0">
@@ -158,7 +158,13 @@
                                 <TextBlock Text="Volante" Margin="12,0,0,0" VerticalAlignment="Center" />
                             </StackPanel>
                         </ToggleButton>
-                        <ToggleButton x:Name="NavTasks" Style="{StaticResource NavToggle}" Tag="9" Click="Nav_Click">
+                        <ToggleButton x:Name="NavThemes" Style="{StaticResource NavToggle}" Tag="9" Click="Nav_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE790;" Foreground="#FF7CFFB2" FontFamily="Segoe MDL2 Assets" FontSize="15" VerticalAlignment="Center" />
+                                <TextBlock Text="Temas" Margin="12,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </ToggleButton>
+                        <ToggleButton x:Name="NavTasks" Style="{StaticResource NavToggle}" Tag="10" Click="Nav_Click">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE9D5;" Foreground="#FF5AF2E0" FontFamily="Segoe MDL2 Assets" FontSize="15" VerticalAlignment="Center" />
                                 <TextBlock Text="Tarefas" Margin="12,0,0,0" VerticalAlignment="Center" />
@@ -183,7 +189,7 @@
                             Background="#0D0822" BorderBrush="#2A2060" BorderThickness="1">
                         <Grid>
                             <Rectangle Height="2" VerticalAlignment="Top" HorizontalAlignment="Left" Width="30"
-                                       Fill="{StaticResource AccentGradientSoft}" Margin="0,-12,0,0" />
+                                       Fill="{DynamicResource AccentGradientSoft}" Margin="0,-12,0,0" />
                             <StackPanel>
                                 <TextBlock Text="SISTEMA" FontFamily="Consolas" FontSize="9" Foreground="#6FD9F5" />
                                 <TextBlock x:Name="SideGpuName" Text="Detectando GPU..." FontSize="11.5" Margin="0,5,0,0"
@@ -294,7 +300,7 @@
 
                         <!-- HERÓI com cena 3D -->
                         <Border Grid.Row="0" x:Name="HeroMouseArea" CornerRadius="14" BorderThickness="1"
-                                Background="{StaticResource HeroBg}" BorderBrush="#7AFF2E9A" ClipToBounds="True"
+                                Background="{DynamicResource HeroBg}" BorderBrush="#7AFF2E9A" ClipToBounds="True"
                                 MouseMove="Hero_MouseMove" MouseLeave="Hero_MouseLeave">
                             <Grid>
                                 <!-- cena 3D real: piso neon + sol listrado + horizonte -->
@@ -333,7 +339,7 @@
                                 <!-- brackets de canto do herói -->
                                 <Path Data="M0,16 L0,0 L16,0" Stroke="{StaticResource CyanBrush}" StrokeThickness="2"
                                       HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10,10,0,0" IsHitTestVisible="False" />
-                                <Path Data="M16,16 L16,0 L0,0" Stroke="{StaticResource PinkBrush}" StrokeThickness="2"
+                                <Path Data="M16,16 L16,0 L0,0" Stroke="{DynamicResource PinkBrush}" StrokeThickness="2"
                                       HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,10,10,0" IsHitTestVisible="False" />
                                 <Path Data="M0,0 L0,16 L16,16" Stroke="{StaticResource PurpleBrush}" StrokeThickness="2"
                                       HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10,0,0,10" IsHitTestVisible="False" />
@@ -367,7 +373,7 @@
                                         </StackPanel>
 
                                         <StackPanel Orientation="Horizontal" Margin="1,10,0,0">
-                                            <Rectangle Width="16" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                            <Rectangle Width="16" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                             <TextBlock Text="GRAND THEFT AUTO" FontFamily="{StaticResource NeonFont}" FontSize="9" FontWeight="Bold"
                                                        Foreground="#FFE9F5" Margin="8,0,0,0">
                                                 <TextBlock.Effect>
@@ -379,7 +385,7 @@
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock Text="VI" FontFamily="{StaticResource NeonFont}" FontSize="52"
                                                        FontWeight="Black" LineHeight="58" LineStackingStrategy="BlockLineHeight"
-                                                       Foreground="{StaticResource LogoGradient}">
+                                                       Foreground="{DynamicResource LogoGradient}">
                                                 <TextBlock.Effect>
                                                     <DropShadowEffect Color="#FF2E9A" BlurRadius="28" ShadowDepth="0" Opacity="0.75" />
                                                 </TextBlock.Effect>
@@ -416,7 +422,7 @@
 
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="18,0,0,0">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">
-                                            <Rectangle Width="6" Height="6" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                            <Rectangle Width="6" Height="6" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                             <TextBlock Text="READY // PRESS TO LAUNCH" FontFamily="Consolas" FontSize="9"
                                                        Foreground="#FFB3D4" Margin="7,0,0,0" />
                                         </StackPanel>
@@ -484,7 +490,7 @@
                             <ContentControl x:Name="TiltVram" Style="{StaticResource HudCard}" Padding="16,14" Margin="6,0,6,0">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <Rectangle Width="8" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                        <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="VRAM DA GPU" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                     </StackPanel>
                                     <TextBlock x:Name="VramValue" Text="—" FontFamily="Bahnschrift, Segoe UI" FontSize="20" FontWeight="Bold" Margin="0,5,0,0" />
@@ -541,7 +547,7 @@
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Rectangle Width="8" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                            <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                             <TextBlock Text="PERFIS RÁPIDOS" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -794,7 +800,7 @@
                                         <StackPanel>
                                             <Grid>
                                                 <StackPanel Orientation="Horizontal">
-                                                    <Rectangle Width="2" Height="12" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                                    <Rectangle Width="2" Height="12" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                                     <TextBlock Text="STATUS GERAL" FontFamily="Consolas" FontSize="9" Foreground="#6FD9F5" Margin="8,0,0,0" VerticalAlignment="Center" />
                                                 </StackPanel>
                                                 <TextBlock x:Name="ChecksSummary" Text="—" FontFamily="Bahnschrift, Segoe UI" FontSize="12"
@@ -817,7 +823,7 @@
                                 </Border.Effect>
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
-                                        <Rectangle Width="12" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                        <Rectangle Width="12" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="JOGAR" FontFamily="Consolas" FontSize="11" FontWeight="Bold" Foreground="#FFB3D4" Margin="8,0,0,0" />
                                         <TextBlock Text="// escolha como iniciar" FontFamily="Consolas" FontSize="9.5" Foreground="{StaticResource MutedBrush}"
                                                    Margin="8,0,0,0" VerticalAlignment="Center" />
@@ -965,7 +971,7 @@
                         <StackPanel Margin="22,20,14,22">
 
                             <StackPanel Orientation="Horizontal" Margin="2,0,0,12">
-                                <Rectangle Width="3" Height="14" Fill="{StaticResource AccentGradient}" />
+                                <Rectangle Width="3" Height="14" Fill="{DynamicResource AccentGradient}" />
                                 <TextBlock Text="CONFIGURAÇÃO DE RENDERIZAÇÃO" Style="{StaticResource PageHeading}" Margin="9,0,0,0" />
                                 <TextBlock Text="// aplicado direto no settings.ini" FontFamily="Consolas" FontSize="9.5"
                                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
@@ -1017,7 +1023,7 @@
                             <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <Rectangle Width="8" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                        <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="FRAME GENERATION" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                     </StackPanel>
                                     <Grid Margin="0,9,0,9">
@@ -1289,7 +1295,7 @@
                         <StackPanel Margin="22,20,14,22">
 
                             <StackPanel Orientation="Horizontal" Margin="2,0,0,12">
-                                <Rectangle Width="3" Height="14" Fill="{StaticResource AccentGradient}" />
+                                <Rectangle Width="3" Height="14" Fill="{DynamicResource AccentGradient}" />
                                 <TextBlock Text="PC SETUP · TELEMETRIA" Style="{StaticResource PageHeading}" Margin="9,0,0,0" />
                                 <TextBlock Text="// memória, pagefile e GPU em tempo real" FontFamily="Consolas" FontSize="9.5"
                                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
@@ -1317,7 +1323,7 @@
                                 <ContentControl Style="{StaticResource HudCard}" Grid.Column="1" Margin="6,0,0,0">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal">
-                                            <Rectangle Width="8" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                            <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                             <TextBlock Text="VRAM DA GPU" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                         </StackPanel>
                                         <TextBlock x:Name="PerfVramValue" Text="—" FontFamily="Bahnschrift, Segoe UI" FontSize="25" FontWeight="Bold" Margin="0,8,0,0" />
@@ -1348,7 +1354,7 @@
                             <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <Rectangle Width="8" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                        <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="PREPARAÇÃO OFFLINE DE SHADERS" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                     </StackPanel>
                                     <Grid Margin="0,10,0,0">
@@ -1407,7 +1413,7 @@
                         </ScrollViewer.Background>
                         <StackPanel Margin="22,20,14,22">
                             <StackPanel Orientation="Horizontal" Margin="2,0,0,12">
-                                <Rectangle Width="3" Height="14" Fill="{StaticResource AccentGradient}" />
+                                <Rectangle Width="3" Height="14" Fill="{DynamicResource AccentGradient}" />
                                 <TextBlock Text="RUNTIMES DO BRLAUNCHER" Style="{StaticResource PageHeading}" Margin="9,0,0,0" />
                                 <TextBlock Text="// verifica por SHA-256 e instala/repara com o get-runtimes.ps1 oficial" FontFamily="Consolas" FontSize="9.5"
                                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
@@ -1450,13 +1456,62 @@
                         </ScrollViewer.Background>
                         <StackPanel Margin="22,20,14,22">
                             <StackPanel Orientation="Horizontal" Margin="2,0,0,12">
-                                <Rectangle Width="3" Height="14" Fill="{StaticResource AccentGradient}" />
+                                <Rectangle Width="3" Height="14" Fill="{DynamicResource AccentGradient}" />
                                 <TextBlock Text="MODS NATIVOS" Style="{StaticResource PageHeading}" Margin="9,0,0,0" />
                                 <TextBlock Text="// ativa/desativa renomeando com .off, sem apagar arquivos" FontFamily="Consolas" FontSize="9.5"
                                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
                             </StackPanel>
 
+                                                        <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Rectangle Width="8" Height="2" Fill="{StaticResource CyanBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="INSTALAR MOD PELO GITHUB" Style="{StaticResource Caption}" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Text="Cole o link do repositório/release do mod no GitHub. O BRLauncher baixa somente do github.com, confere SHA-256 (digest/SHA256SUMS quando publicado), verifica o conteúdo (.zip/.asi/.dll) e instala na pasta mods do runtime com backup."
+                                               Style="{StaticResource RowHint}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="GitHubModLinkBox" Style="{StaticResource DarkTextBox}" MinWidth="420"
+                                                 ToolTip="Ex.: https://github.com/dono/repo/releases/latest" />
+                                        <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Content="Instalar do GitHub" Margin="10,0,0,0" Click="ModsInstallFromGitHub_Click" />
+                                    </Grid>
+                                    <TextBlock x:Name="GitHubModStatus" Text="" FontFamily="Consolas" FontSize="10"
+                                               Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </ContentControl>
+
                             <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Rectangle Width="8" Height="2" Fill="{StaticResource YellowBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="INSTALAR MOD DE ARQUIVO" Style="{StaticResource Caption}" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Text="Escolha um pacote .zip, .asi ou .dll baixado no seu PC. O BRLauncher valida o conteúdo, instala na pasta mods do runtime com backup dos arquivos substituídos em Backups\ModsInstall_&lt;datahora&gt;\ e registra em Dados\mods-install-manifest.json."
+                                               Style="{StaticResource RowHint}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                                    <Grid Margin="0,10,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="LocalModFileBox" Style="{StaticResource DarkTextBox}" IsReadOnly="True"
+                                                 ToolTip="Arquivo do mod (.zip, .asi ou .dll)" />
+                                        <Button Grid.Column="1" Style="{StaticResource GhostButton}" Content="Procurar arquivo…"
+                                                Margin="8,0,0,0" Click="ModsBrowseLocal_Click"
+                                                ToolTip="Procurar um arquivo de mod no PC" />
+                                        <Button x:Name="LocalModInstallButton" Grid.Column="2" Style="{StaticResource PrimaryButton}"
+                                                Content="Instalar arquivo" Margin="8,0,0,0" Click="ModsInstallLocal_Click" />
+                                    </Grid>
+                                    <TextBlock x:Name="LocalModStatus" Text="" FontFamily="Consolas" FontSize="10"
+                                               Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </ContentControl>
+
+<ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
                                         <Rectangle Width="8" Height="2" Fill="{StaticResource CyanBrush}" VerticalAlignment="Center" />
@@ -1477,7 +1532,7 @@
                             <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,0">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <Rectangle Width="8" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                        <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="MODS ENCONTRADOS" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                     </StackPanel>
                                     <TextBlock x:Name="ModsStatus" Text="" FontFamily="Consolas" FontSize="10"
@@ -1510,7 +1565,7 @@
                         </ScrollViewer.Background>
                         <StackPanel Margin="22,20,14,22">
                             <StackPanel Orientation="Horizontal" Margin="2,0,0,12">
-                                <Rectangle Width="3" Height="14" Fill="{StaticResource AccentGradient}" />
+                                <Rectangle Width="3" Height="14" Fill="{DynamicResource AccentGradient}" />
                                 <TextBlock Text="OPÇÕES AVANÇADAS DE LANÇAMENTO" Style="{StaticResource PageHeading}" Margin="9,0,0,0" />
                                 <TextBlock Text="// mapeamento interno de opções do motor gráfico" FontFamily="Consolas" FontSize="9.5"
                                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
@@ -1610,7 +1665,7 @@
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
                                             <TextBlock Text="Ativar overlay de desempenho" Style="{StaticResource RowLabel}" />
-                                            <TextBlock Text="Overlay de desempenho integrada. Atalho: Alt+F3." Style="{StaticResource RowHint}" />
+                                            <TextBlock Text="Overlay de desempenho integrada. Atalho: F9 (painel) e F10 (ajustes)." Style="{StaticResource RowHint}" />
                                         </StackPanel>
                                         <CheckBox x:Name="PerfOverlaySwitch" Style="{StaticResource Switch}" Grid.Column="1" />
                                     </Grid>
@@ -1729,7 +1784,7 @@
                             <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,0">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <Rectangle Width="8" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                        <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="CONTROLE PLAYSTATION" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                     </StackPanel>
                                     <Grid Margin="0,8,0,8">
@@ -1811,7 +1866,7 @@
 
                         <Grid Grid.Row="0" Margin="0,0,0,12">
                             <StackPanel Orientation="Horizontal">
-                                <Rectangle Width="3" Height="14" Fill="{StaticResource AccentGradient}" VerticalAlignment="Center" />
+                                <Rectangle Width="3" Height="14" Fill="{DynamicResource AccentGradient}" VerticalAlignment="Center" />
                                 <TextBlock Text="launcher.log" FontFamily="{StaticResource NeonFont}" FontSize="14" FontWeight="Bold"
                                            Foreground="#DBF9FF" VerticalAlignment="Center" Margin="9,0,0,0">
                                     <TextBlock.Effect>
@@ -1845,7 +1900,7 @@
                                         BorderBrush="#2E2466" BorderThickness="0,0,0,1">
                                     <Grid Margin="12,0">
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Ellipse Width="8" Height="8" Fill="{StaticResource PinkBrush}" Margin="0,0,5,0" />
+                                            <Ellipse Width="8" Height="8" Fill="{DynamicResource PinkBrush}" Margin="0,0,5,0" />
                                             <Ellipse Width="8" Height="8" Fill="{StaticResource OrangeBrush}" Margin="0,0,5,0" />
                                             <Ellipse Width="8" Height="8" Fill="{StaticResource CyanBrush}" Margin="0,0,10,0" />
                                             <TextBlock Text="BRLAUNCHER_RUNTIME // launcher.log" FontFamily="Consolas" FontSize="10"
@@ -1876,7 +1931,7 @@
                         </ScrollViewer.Background>
                       <StackPanel Margin="22,20,14,22">
                         <StackPanel Orientation="Horizontal" Margin="2,0,0,12">
-                            <Rectangle Width="3" Height="14" Fill="{StaticResource AccentGradient}" />
+                            <Rectangle Width="3" Height="14" Fill="{DynamicResource AccentGradient}" />
                             <TextBlock Text="VOLANTE · WHEEL BRIDGE ORIGINAL" Style="{StaticResource PageHeading}" Margin="9,0,0,0" />
                             <TextBlock Text="// só o mod original, sem ajustes próprios do BRLauncher" FontFamily="Consolas" FontSize="9.5"
                                        Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
@@ -1933,7 +1988,7 @@
                         </Border>                                                <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal">
-                                    <Rectangle Width="8" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                    <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                     <TextBlock Text="STATUS DO MOD ORIGINAL" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                 </StackPanel>
                                 <TextBlock x:Name="WheelAsiStatus" Text="WheelBridge.asi · verificando..." Style="{StaticResource RowLabel}" FontSize="12.5" Margin="0,12,0,0" TextWrapping="Wrap" />
@@ -1970,6 +2025,188 @@
                       </StackPanel>
                     </ScrollViewer>
 
+                    <!-- ============ TEMAS / CORES ============ -->
+                    <ScrollViewer x:Name="PageThemes" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                        <ScrollViewer.Background>
+                            <ImageBrush ImageSource="/BRLauncher;component/Assets/GtaVI/background-settings.png" Stretch="Uniform" AlignmentX="Center" AlignmentY="Top" Opacity="0.22" />
+                        </ScrollViewer.Background>
+                        <StackPanel Margin="22,20,14,22">
+
+                            <StackPanel Orientation="Horizontal" Margin="2,0,0,12">
+                                <Rectangle Width="3" Height="14" Fill="{DynamicResource AccentGradient}" />
+                                <TextBlock Text="TEMAS E CORES" Style="{StaticResource PageHeading}" Margin="9,0,0,0" />
+                                <TextBlock Text="// personalize o visual (o padrão mantém o layout atual)" FontFamily="Consolas" FontSize="9.5"
+                                           Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                            </StackPanel>
+
+                            <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="TEMA ATUAL" Style="{StaticResource Caption}" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border x:Name="ThemeCurrentPreview" Width="54" Height="54" CornerRadius="10" BorderBrush="#55FFFFFF" BorderThickness="1">
+                                            <Border.Background><SolidColorBrush Color="#FF2E9A" /></Border.Background>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock x:Name="ThemeCurrentName" Text="Vice City (padrão)" FontFamily="{StaticResource NeonFont}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+                                            <TextBlock x:Name="ThemeCurrentDesc" Text="Rosa neon + laranja, o visual original do BRLauncher." Style="{StaticResource RowHint}" Margin="0,4,0,0" />
+                                            <TextBlock x:Name="ThemeCurrentHex" Text="Cor de destaque: #FF2E9A" FontFamily="Consolas" FontSize="10" Foreground="{StaticResource MutedBrush}" Margin="0,6,0,0" />
+                                        </StackPanel>
+                                        <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="Restaurar padrão" Height="34" Padding="14,0" VerticalAlignment="Center" Click="ThemeReset_Click" />
+                                    </Grid>
+                                </StackPanel>
+                            </ContentControl>
+
+                            <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Rectangle Width="8" Height="2" Fill="{StaticResource CyanBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="TEMAS PRONTOS" Style="{StaticResource Caption}" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource RowHint}" Margin="0,8,0,10" Text="Clique em um tema para aplicar na hora. O padrão mantém o visual atual do launcher." />
+                                    <WrapPanel x:Name="ThemePresetsPanel" />
+                                </StackPanel>
+                            </ContentControl>
+
+                            <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Rectangle Width="8" Height="2" Fill="{StaticResource GoodBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="PALETA DE CORES (PERSONALIZADA)" Style="{StaticResource Caption}" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource RowHint}" Margin="0,8,0,10" TextWrapping="Wrap"
+                                               Text="Selecione uma cor na paleta ou digite o código HEX. A cor escolhida vira o destaque do launcher (botões, bordas, navegação e detalhes)." />
+
+                                    <WrapPanel x:Name="ThemePalettePanel" Margin="0,0,0,10" />
+
+                                    <Grid Margin="0,4,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="Cor selecionada:" Style="{StaticResource RowLabel}" VerticalAlignment="Center" Margin="0,0,10,0" />
+                                        <Border x:Name="ThemePickPreview" Grid.Column="1" Width="34" Height="34" CornerRadius="8" BorderBrush="#55FFFFFF" BorderThickness="1" Margin="0,0,10,0">
+                                            <Border.Background><SolidColorBrush Color="#FF2E9A" /></Border.Background>
+                                        </Border>
+                                        <TextBox x:Name="ThemeHexBox" Grid.Column="2" Style="{StaticResource DarkTextBox}" MaxLength="9" Text="#FF2E9A" VerticalContentAlignment="Center" />
+                                        <Button Grid.Column="3" Style="{StaticResource GhostButton}" Content="Pré-visualizar" Margin="8,0,0,0" Click="ThemePreviewHex_Click" />
+                                        <Button Grid.Column="4" Style="{StaticResource PrimaryButton}" Content="Aplicar cor" Margin="8,0,0,0" Padding="16,0" Click="ThemeApplyCustom_Click" />
+                                        <Button Grid.Column="5" Style="{StaticResource GhostButton}" Content="Paleta de cores" Margin="8,0,0,0" Click="ThemeOpenPalette_Click" />
+                                    </Grid>
+
+                                    <TextBlock x:Name="ThemeStatus" Style="{StaticResource RowHint}" Margin="0,10,0,0" Text="Dica: você pode usar qualquer cor em HEX, por exemplo #39FF88 (verde neon)." />
+                                </StackPanel>
+                            </ContentControl>
+
+                            <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Rectangle Width="8" Height="2" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Text="OVERLAY EM JOGO (F9 / F10)" Style="{StaticResource Caption}" Margin="6,0,0,0" />
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource RowHint}" Margin="0,8,0,10" TextWrapping="Wrap"
+                                               Text="Overlay do runtime próprio do BRLauncher: logotipo neon e título BR LAUNCHER, com as cores do tema escolhido acima. F9 = desempenho, F10 = ajustes." />
+
+                                    <Grid Margin="0,4,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Ativar overlay de desempenho" Style="{StaticResource RowLabel}" />
+                                            <TextBlock Text="Liga o painel F9/F10 dentro do jogo (mesmo controle da página Avançado)." Style="{StaticResource RowHint}" />
+                                        </StackPanel>
+                                        <CheckBox x:Name="OverlayEnableSwitch" Style="{StaticResource Switch}" Grid.Column="1" Click="OverlayEnable_Click" />
+                                    </Grid>
+
+                                    <Grid Margin="0,4,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="240" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Posição do painel F9" Style="{StaticResource RowLabel}" />
+                                            <TextBlock Text="Canto da tela onde o overlay de desempenho aparece." Style="{StaticResource RowHint}" />
+                                        </StackPanel>
+                                        <ComboBox x:Name="OverlayPositionCombo" Grid.Column="1">
+                                            <ComboBoxItem Content="Superior esquerdo" Tag="top-left" />
+                                            <ComboBoxItem Content="Superior direito" Tag="top-right" />
+                                            <ComboBoxItem Content="Inferior esquerdo" Tag="bottom-left" />
+                                            <ComboBoxItem Content="Inferior direito" Tag="bottom-right" />
+                                        </ComboBox>
+                                    </Grid>
+
+                                    <Grid Margin="0,4,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="240" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Opacidade do overlay" Style="{StaticResource RowLabel}" />
+                                            <TextBlock Text="Quanto do jogo aparece atrás do painel (40% a 100%)." Style="{StaticResource RowHint}" />
+                                        </StackPanel>
+                                        <ComboBox x:Name="OverlayOpacityCombo" Grid.Column="1">
+                                            <ComboBoxItem Content="40%" Tag="40" />
+                                            <ComboBoxItem Content="45%" Tag="45" />
+                                            <ComboBoxItem Content="50%" Tag="50" />
+                                            <ComboBoxItem Content="55%" Tag="55" />
+                                            <ComboBoxItem Content="60%" Tag="60" />
+                                            <ComboBoxItem Content="65%" Tag="65" />
+                                            <ComboBoxItem Content="70%" Tag="70" />
+                                            <ComboBoxItem Content="75%" Tag="75" />
+                                            <ComboBoxItem Content="80% (padrão)" Tag="80" />
+                                            <ComboBoxItem Content="85%" Tag="85" />
+                                            <ComboBoxItem Content="90%" Tag="90" />
+                                            <ComboBoxItem Content="95%" Tag="95" />
+                                            <ComboBoxItem Content="100% (sólido)" Tag="100" />
+                                        </ComboBox>
+                                    </Grid>
+
+                                    <Grid Margin="0,4,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="240" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Tamanho do menu F10" Style="{StaticResource RowLabel}" />
+                                            <TextBlock Text="Escala do painel de ajustes em jogo (75% a 115%)." Style="{StaticResource RowHint}" />
+                                        </StackPanel>
+                                        <ComboBox x:Name="OverlayMenuScaleCombo" Grid.Column="1">
+                                            <ComboBoxItem Content="75%" Tag="75" />
+                                            <ComboBoxItem Content="80%" Tag="80" />
+                                            <ComboBoxItem Content="85%" Tag="85" />
+                                            <ComboBoxItem Content="90%" Tag="90" />
+                                            <ComboBoxItem Content="95%" Tag="95" />
+                                            <ComboBoxItem Content="100% (padrão)" Tag="100" />
+                                            <ComboBoxItem Content="105%" Tag="105" />
+                                            <ComboBoxItem Content="110%" Tag="110" />
+                                            <ComboBoxItem Content="115%" Tag="115" />
+                                        </ComboBox>
+                                    </Grid>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                        <Button Style="{StaticResource PrimaryButton}" Content="Salvar overlay" Height="34" Padding="18,0" Click="OverlaySave_Click" />
+                                        <Button Style="{StaticResource GhostButton}" Content="Restaurar padrão" Height="34" Padding="14,0" Margin="8,0,0,0" Click="OverlayReset_Click" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="OverlayStatus" Style="{StaticResource RowHint}" Margin="0,10,0,0"
+                                               Text="Tema do overlay acompanha a cor do launcher; reinicie o jogo para aplicar." />
+                                </StackPanel>
+                            </ContentControl>
+
+                        </StackPanel>
+                    </ScrollViewer>
+
                     <!-- ============ PAGETASKS ============ -->
                     <ScrollViewer x:Name="PageTasks" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
                         <ScrollViewer.Background>
@@ -1977,7 +2214,7 @@
                         </ScrollViewer.Background>
                         <StackPanel Margin="22,20,14,22">
                             <StackPanel Orientation="Horizontal" Margin="2,0,0,10">
-                                <Rectangle Width="3" Height="14" Fill="{StaticResource AccentGradient}" />
+                                <Rectangle Width="3" Height="14" Fill="{DynamicResource AccentGradient}" />
                                 <TextBlock Text="TAREFAS · CENTRAL DE PROGRESSO" Style="{StaticResource PageHeading}" Margin="9,0,0,0" />
                                 <TextBlock Text="// cada operação do BRLauncher acontecendo ao vivo" FontFamily="Consolas" FontSize="9.5"
                                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
@@ -2051,7 +2288,7 @@
                             </ContentControl>
 
                             <StackPanel Orientation="Horizontal" Margin="2,0,0,9">
-                                <Rectangle Width="8" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                 <TextBlock Text="TAREFAS DESTA SESSÃO" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                 <TextBlock Text="// mais recentes primeiro · em andamento no topo" FontFamily="Consolas" FontSize="9.5" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
                             </StackPanel>
@@ -2067,7 +2304,7 @@
                         <StackPanel Margin="22,20,14,22">
 
                             <StackPanel Orientation="Horizontal" Margin="2,0,0,12">
-                                <Rectangle Width="3" Height="14" Fill="{StaticResource AccentGradient}" />
+                                <Rectangle Width="3" Height="14" Fill="{DynamicResource AccentGradient}" />
                                 <TextBlock Text="CONFIGURAÇÃO DO LAUNCHER" Style="{StaticResource PageHeading}" Margin="9,0,0,0" />
                                 <TextBlock Text="// caminhos e variáveis de ambiente do runtime" FontFamily="Consolas" FontSize="9.5"
                                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
@@ -2079,36 +2316,81 @@
                                         <Rectangle Width="8" Height="2" Fill="{StaticResource CyanBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="CAMINHOS" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                     </StackPanel>
+                                    <TextBlock Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,8,0,0"
+                                               Text="Use &quot;Procurar pasta…&quot; para escolher cada pasta. Os caminhos são gravados em forma portátil no config.json (relativos ao BRLauncher ou com %APPDATA%/%USERPROFILE%), sem nomes fixos de usuário." />
                                     <TextBlock Text="Pasta do jogo (build)" Style="{StaticResource RowLabel}" Margin="0,12,0,5" />
-                                    <TextBox x:Name="GameDirBox" Style="{StaticResource DarkTextBox}" />
-                                    <TextBlock Text="Pasta do executável (early_xmas)" Style="{StaticResource RowLabel}" Margin="0,12,0,5" />
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="GameDirBox" Style="{StaticResource DarkTextBox}" />
+                                        <Button Grid.Column="1" Style="{StaticResource GhostButton}" Content="Procurar pasta…" Margin="8,0,0,0"
+                                                ToolTip="Selecionar a pasta do jogo (build)" Click="BrowseGameDir_Click" />
+                                    </Grid>
+                                    <TextBlock Text="Pasta do executável (early_xmas)" Style="{StaticResource RowLabel}" Margin="0,12,0,5" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
                                         <TextBox x:Name="ExecPackBox" Style="{StaticResource DarkTextBox}" />
-                                        <Button x:Name="AssembleButton" Grid.Column="1" Style="{StaticResource GhostButton}"
+                                        <Button Grid.Column="1" Style="{StaticResource GhostButton}" Content="Procurar pasta…" Margin="8,0,0,0"
+                                                ToolTip="Selecionar a pasta do executável" Click="BrowseExecPack_Click" />
+                                        <Button x:Name="AssembleButton" Grid.Column="2" Style="{StaticResource GhostButton}"
                                                 Content="Juntar pastas agora" Margin="8,0,0,0" Click="AssembleGame_Click" />
                                     </Grid>
                                     <TextBlock Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                               Text="Junto a build com o pacote do executável (early_xmas) antes de abrir: o runtime BRLauncher exige game_scarlett_master.exe e os .pad na mesma pasta dos .rpf. Arquivos idênticos não são copiados; os substituídos ficam em Backups\Jogo_&lt;datahora&gt;\. Vazio = detectar sozinho (ex.: Downloads\early_xmas)." />
+                                               Text="Junto a build com o pacote do executável (early_xmas) antes de abrir: o runtime BRLauncher exige game_scarlett_master.exe e os .pad na mesma pasta dos .rpf. Arquivos idênticos não são copiados; os substituídos ficam em Backups\Jogo_&lt;datahora&gt;\. Vazio = detectar sozinho perto da build." />
                                     <TextBlock x:Name="AssembleStatus" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,4,0,0" Text="" />
                                     <TextBlock Text="Pasta do motor" Style="{StaticResource RowLabel}" Margin="0,12,0,5" />
-                                    <TextBox x:Name="RuntimeRootBox" Style="{StaticResource DarkTextBox}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="RuntimeRootBox" Style="{StaticResource DarkTextBox}" />
+                                        <Button Grid.Column="1" Style="{StaticResource GhostButton}" Content="Procurar pasta…" Margin="8,0,0,0"
+                                                ToolTip="Selecionar a pasta do runtime (BRLauncherGame.exe)" Click="BrowseRuntimeRoot_Click" />
+                                    </Grid>
                                     <TextBlock Text="Pasta de dados (LARP_DATA_DIR)" Style="{StaticResource RowLabel}" Margin="0,12,0,5" />
-                                    <TextBox x:Name="DataDirBox" Style="{StaticResource DarkTextBox}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="DataDirBox" Style="{StaticResource DarkTextBox}" />
+                                        <Button Grid.Column="1" Style="{StaticResource GhostButton}" Content="Procurar pasta…" Margin="8,0,0,0"
+                                                ToolTip="Selecionar a pasta de dados do runtime" Click="BrowseDataDir_Click" />
+                                    </Grid>
                                     <TextBlock Text="Pasta de cache (LARP_CACHE_DIR)" Style="{StaticResource RowLabel}" Margin="0,12,0,5" />
-                                    <TextBox x:Name="CacheDirBox" Style="{StaticResource DarkTextBox}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="CacheDirBox" Style="{StaticResource DarkTextBox}" />
+                                        <Button Grid.Column="1" Style="{StaticResource GhostButton}" Content="Procurar pasta…" Margin="8,0,0,0"
+                                                ToolTip="Selecionar a pasta de cache do runtime" Click="BrowseCacheDir_Click" />
+                                    </Grid>
                                     <TextBlock Text="Pasta de mods (opcional)" Style="{StaticResource RowLabel}" Margin="0,12,0,5" />
-                                    <TextBox x:Name="ModsDirBox" Style="{StaticResource DarkTextBox}" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="ModsDirBox" Style="{StaticResource DarkTextBox}" />
+                                        <Button Grid.Column="1" Style="{StaticResource GhostButton}" Content="Procurar pasta…" Margin="8,0,0,0"
+                                                ToolTip="Selecionar a pasta extra de mods" Click="BrowseModsDir_Click" />
+                                    </Grid>
                                 </StackPanel>
                             </ContentControl>
 
                             <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
                                 <StackPanel>
                                     <StackPanel Orientation="Horizontal">
-                                        <Rectangle Width="8" Height="2" Fill="{StaticResource PinkBrush}" VerticalAlignment="Center" />
+                                        <Rectangle Width="8" Height="2" Fill="{DynamicResource PinkBrush}" VerticalAlignment="Center" />
                                         <TextBlock Text="LANÇAMENTO" Style="{StaticResource Caption}" Margin="6,0,0,0" />
                                     </StackPanel>
                                     <Grid Margin="0,12,0,0">
@@ -2195,9 +2477,13 @@
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <TextBox x:Name="UpdateFeedBox" Style="{StaticResource DarkTextBox}" LostFocus="UpdateFeedBox_LostFocus" />
-                                        <Button x:Name="CheckUpdatesButton" Grid.Column="1" Style="{StaticResource GhostButton}"
+                                        <Button Grid.Column="1" Style="{StaticResource GhostButton}"
+                                                Content="Procurar arquivo…" Margin="8,0,0,0" Click="BrowseUpdateFeed_Click"
+                                                ToolTip="Selecionar um manifesto de atualização (.json)" />
+                                        <Button x:Name="CheckUpdatesButton" Grid.Column="2" Style="{StaticResource GhostButton}"
                                                 Content="Verificar agora" Margin="8,0,0,0" Click="CheckUpdates_Click" />
                                     </Grid>
                                     <Grid Margin="0,12,0,0">
@@ -2247,7 +2533,7 @@
         <!-- INTRO // VICE CITY SYNTHWAVE -->
         <Grid x:Name="IntroOverlay" Grid.ColumnSpan="2" Panel.ZIndex="100" Background="#F9060315">
             <Grid IsHitTestVisible="False">
-                <Rectangle Fill="{StaticResource HeroBg}" Opacity="0.96" />
+                <Rectangle Fill="{DynamicResource HeroBg}" Opacity="0.96" />
                 <Rectangle Opacity="0.18">
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -2278,7 +2564,7 @@
                 </Grid>
             </Grid>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,80">
-                <Border HorizontalAlignment="Center" Width="88" Height="88" CornerRadius="22" Background="{StaticResource AccentGradient}">
+                <Border HorizontalAlignment="Center" Width="88" Height="88" CornerRadius="22" Background="{DynamicResource AccentGradient}">
                     <Border.Effect><DropShadowEffect Color="#FF2E9A" BlurRadius="42" ShadowDepth="0" Opacity="0.9" /></Border.Effect>
                     <Grid><Border Margin="4" CornerRadius="18" BorderBrush="#AAFFFFFF" BorderThickness="1" /><TextBlock Text="VI" FontFamily="{StaticResource NeonFont}" FontSize="28" FontWeight="Black" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" /></Grid>
                 </Border>
@@ -2288,7 +2574,7 @@
                 </TextBlock>
                 <TextBlock x:Name="IntroSubtitle" Text="GTA VI · VICE CITY" FontFamily="Consolas" FontSize="13" Foreground="#FFB7D9" HorizontalAlignment="Center" Margin="0,8,0,0" />
                 <TextBlock x:Name="IntroStatus" Text="INITIALIZING NEURAL RUNTIME // 1.7" FontFamily="Consolas" FontSize="10" Foreground="#8FEBFF" HorizontalAlignment="Center" Margin="0,24,0,0" />
-                <Border x:Name="IntroLine" Width="260" Height="2" Background="{StaticResource AccentGradient}" HorizontalAlignment="Center" Margin="0,14,0,0" Opacity="0.2" />
+                <Border x:Name="IntroLine" Width="260" Height="2" Background="{DynamicResource AccentGradient}" HorizontalAlignment="Center" Margin="0,14,0,0" Opacity="0.2" />
             </StackPanel>
         </Grid>
         </Grid>

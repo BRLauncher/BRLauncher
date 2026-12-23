@@ -11,8 +11,8 @@ namespace Gta6Launcher.Services;
 /// O runtime do BRLauncher exige que game_scarlett_master.exe fique na MESMA pasta dos dados (.rpf) do
 /// jogo (é o que o launcher oficial chama de "pasta do jogo" / GameFolder). O pacote early_xmas
 /// traz o executável e os .pad; a build traz os .rpf. Esta classe:
-///   1) resolve a pasta de dados dentro da build escolhida (ex.: pasta hJ0lo... -> gta vli
-///      xbox\GTA6.Xbox.v1.0.2.1-CYBERLEEK);
+///   1) resolve a pasta de dados dentro da build escolhida (desce até a pasta que tem
+///      os .rpf e/ou game_scarlett_master.exe);
 ///   2) localiza a pasta do executável (configurada em ExecPackDir ou detectada sozinha, como
 ///      early_xmas ao lado da build/em Downloads);
 ///   3) sobrepõe os arquivos dela à build: arquivos idênticos (mesmo SHA-256) não são copiados
@@ -44,9 +44,8 @@ public static class GameAssemblyService
 
     /// <summary>
     /// Acha a pasta real do jogo dentro de <paramref name="rawDir"/>: a que tem
-    /// game_scarlett_master.exe e/ou os .rpf. Aceita a própria pasta da build, a pasta
-    /// hJ0lo... (procura em até 3 níveis, ex.: gta vli xbox\GTA6.Xbox...-CYBERLEEK) ou a
-    /// pasta gta vli xbox (onde o pacote LarpCity fica ao lado da build).
+    /// game_scarlett_master.exe e/ou os .rpf. Aceita a própria pasta da build ou uma
+    /// pasta acima dela (procura em até 3 níveis, ignorando pastas de cache/bin/obj etc.).
     /// </summary>
     public static string? ResolveBuildDir(string? rawDir)
     {
@@ -181,7 +180,7 @@ public static class GameAssemblyService
             {
                 Ok = false,
                 BuildDir = rawGame ?? "",
-                Message = $"Pasta do jogo (build) não encontrada: \"{rawGame}\". Em Configurações, escolha a pasta baixada do jogo (ex.: ...\\Downloads\\hJ0loApXBB5IUcZWBQhK ou a pasta que tem game_scarlett_master.exe e os .rpf)."
+                Message = $"Pasta do jogo (build) não encontrada: \"{rawGame}\". Em Configurações, use \"Procurar pasta…\" e escolha a pasta baixada do jogo (a que contém os .rpf ou game_scarlett_master.exe)."
             };
             WriteLog(miss);
             return miss;
@@ -194,7 +193,7 @@ public static class GameAssemblyService
             if (!File.Exists(Path.Combine(build, GameExeName)))
             {
                 var why = string.IsNullOrWhiteSpace(cfg.ExecPackDir)
-                    ? "e nenhuma pasta early_xmas foi localizada perto dela (ex.: Downloads\\early_xmas)."
+                    ? "e nenhuma pasta do executável (early_xmas) foi localizada perto dela."
                     : $": \"{cfg.ExecPackDir}\" não serve ({rejectedNote ?? "não contém game_scarlett_master.exe"}).";
                 result = new GameAssemblyResult
                 {

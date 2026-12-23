@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using Gta6Launcher.Models;
 
 namespace Gta6Launcher.Services;
@@ -16,6 +17,10 @@ namespace Gta6Launcher.Services;
 ///
 /// 2) Menu do Kerosene: menu_key=F4 (o runtime reserva F5–F10; F7 era o toggle de 1ª pessoa).
 ///
+/// 3) F9 exclusivo da overlay do BRLauncher: o Menyoo usa F9 por padrão para o Free Cam/
+///    Object Spooner (freecam.detached_cam_hotkey). Esse atalho é desligado (NONE) nos
+///    menyooConfig.ini do runtime para F9 acionar somente a overlay de desempenho.
+///
 /// Nunca toca em WheelBridge.ini nem em BRLauncherGame.exe. Antes de mudar qualquer arquivo, guarda uma
 /// cópia em Backups\. Arquivos ausentes (mod não instalado) são ignorados.
 /// </summary>
@@ -23,6 +28,11 @@ public static class RuntimeTweaksService
 {
     public const string KeroseneMenuKey = "F4";
     public const string KeroseneFirstPersonKey = "F12";
+    public const string MenyooDetachedCamDisabled = "NONE";
+
+    private static readonly Regex MenyooDetachedCamLine = new(
+        @"^([ \t]*detached_cam_hotkey[ \t]*=[ \t]*)([^\r\n;]*?)([ \t]*;[^\r\n]*)?(?=\r?$)",
+        RegexOptions.IgnoreCase | RegexOptions.Multiline | RegexOptions.Compiled);
 
     private static readonly (string Key, string Value)[] KeroseneWanted =
     {
@@ -38,6 +48,8 @@ public static class RuntimeTweaksService
         catch (Exception ex) { UpdateService.Log("tweaks settings.ini do jogo: " + ex.Message); }
         try { ApplyKeroseneSettings(cfg); }
         catch (Exception ex) { UpdateService.Log("tweaks Kerosene: " + ex.Message); }
+        try { ApplyMenyooSettings(cfg); }
+        catch (Exception ex) { UpdateService.Log("tweaks Menyoo: " + ex.Message); }
     }
 
     private static void ApplyGameSettings(LauncherConfig cfg)
@@ -118,6 +130,76 @@ public static class RuntimeTweaksService
         UpdateService.Log($"tweaks: Kerosene settings.ini menu_key={KeroseneMenuKey}, first_person_key={KeroseneFirstPersonKey}, first_person_vehicles=1.");
     }
 
+    private static bool IsF9Value(string? value)
+    {
+        var v = value?.Trim();
+        return !string.IsNullOrEmpty(v) && (
+            v.Equals("F9", StringComparison.OrdinalIgnoreCase) ||
+            v.Equals("VK_F9", StringComparison.OrdinalIgnoreCase) ||
+            v == "120" || v == "0x78" || v == "0X78");
+    }
+
+    /// <summary>Desliga o F9 do Menyoo (Free Cam/Object Spooner) para F9 ficar só com a overlay.</summary>
+    private static void ApplyMenyooSettings(LauncherConfig cfg)
+    {
+        if (string.IsNullOrWhiteSpace(cfg.RuntimeRoot)) return;
+        foreach (var path in EnumerateMenyooConfigs(cfg.RuntimeRoot))
+        {
+            try
+            {
+                var text = File.ReadAllText(path);
+                var changed = false;
+                var updated = MenyooDetachedCamLine.Replace(text, m =>
+                {
+                    if (!IsF9Value(m.Groups[2].Value)) return m.Value;
+                    changed = true;
+                    return m.Groups[1].Value + MenyooDetachedCamDisabled + m.Groups[3].Value;
+                });
+                if (!changed || updated == text) continue;
+
+                BackupMenyooConfig(path);
+                File.WriteAllText(path, updated, new UTF8Encoding(false));
+                var rel = Path.GetRelativePath(cfg.RuntimeRoot, path);
+                UpdateService.Log($"tweaks: Menyoo {rel} detached_cam_hotkey=F9 -> {MenyooDetachedCamDisabled} (F9 exclusivo da overlay).");
+            }
+            catch (Exception ex)
+            {
+                UpdateService.Log($"tweaks Menyoo {Path.GetFileName(path)}: {ex.Message}");
+            }
+        }
+    }
+
+    private static IEnumerable<string> EnumerateMenyooConfigs(string runtimeRoot)
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var rootConfig = Path.Combine(runtimeRoot, "menyooStuff", "menyooConfig.ini");
+        if (File.Exists(rootConfig) && seen.Add(rootConfig))
+            yield return rootConfig;
+
+        var mods = Path.Combine(runtimeRoot, "mods");
+        if (!Directory.Exists(mods)) yield break;
+
+        string[] found;
+        try { found = Directory.GetFiles(mods, "menyooConfig.ini", SearchOption.AllDirectories); }
+        catch { found = Array.Empty<string>(); }
+        foreach (var path in found)
+            if (seen.Add(path)) yield return path;
+    }
+
+    private static void BackupMenyooConfig(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.BackupsDir);
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss_fff");
+            var backup = Path.Combine(AppPaths.BackupsDir, $"Menyoo-menyooConfig_{stamp}.ini");
+            for (int n = 2; File.Exists(backup); n++)
+                backup = Path.Combine(AppPaths.BackupsDir, $"Menyoo-menyooConfig_{stamp}_{n}.ini");
+            File.Copy(path, backup);
+        }
+        catch { /* sem backup ainda assim aplica */ }
+    }
+
     private static Dictionary<string, string> ReadFlat(IEnumerable<string> lines)
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -156,7 +238,19 @@ public static class RuntimeTweaksService
                     issues.Add($"Kerosene {key}={cur ?? "?"} (esperado {value})");
         }
 
+        var menyooRoot = string.IsNullOrWhiteSpace(cfg.RuntimeRoot) ? null : Path.Combine(cfg.RuntimeRoot, "menyooStuff", "menyooConfig.ini");
+        if (menyooRoot == null || !File.Exists(menyooRoot)) issues.Add("Menyoo menyooConfig.ini ausente");
+        else
+        {
+            foreach (var mpath in EnumerateMenyooConfigs(cfg.RuntimeRoot))
+            {
+                var mmap = ReadFlat(File.ReadAllLines(mpath));
+                if (mmap.TryGetValue("detached_cam_hotkey", out var hotkey) && IsF9Value(hotkey))
+                    issues.Add($"Menyoo {Path.GetRelativePath(cfg.RuntimeRoot, mpath)} detached_cam_hotkey={hotkey} (esperado {MenyooDetachedCamDisabled}; F9 é da overlay)");
+            }
+        }
+
         if (issues.Count > 0) return (false, string.Join("; ", issues));
-        return (true, $"runtime first_person=off + LARP_FIRST_PERSON=off · Kerosene menu_key={KeroseneMenuKey}, first_person_key={KeroseneFirstPersonKey}, first_person_vehicles=1");
+        return (true, $"runtime first_person=off + LARP_FIRST_PERSON=off · Kerosene menu_key={KeroseneMenuKey}, first_person_key={KeroseneFirstPersonKey}, first_person_vehicles=1 · Menyoo detached_cam_hotkey={MenyooDetachedCamDisabled} (F9 exclusivo da overlay)");
     }
 }

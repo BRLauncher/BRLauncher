@@ -55,7 +55,7 @@ public sealed class LauncherConfig
     public double? MipBias { get; set; }
     public int SubrenderWorkers { get; set; }               // 0 = automático; 5..8
     public bool LazyPipelines { get; set; }
-    public bool PerfOverlay { get; set; }
+    public bool PerfOverlay { get; set; } = true;
     public bool HidePipelineBanner { get; set; }
     public bool SkipIntro { get; set; } = true;
     public bool DisableNativeMods { get; set; }
@@ -85,6 +85,26 @@ public sealed class LauncherConfig
     public bool AutoInstallRuntimeUpdates { get; set; } = true;
     /// <summary>Ao abrir o launcher, baixa e aplica sozinho uma nova versão do BRLauncher (fecha e reabre).</summary>
     public bool AutoInstallLauncherUpdates { get; set; } = true;
+
+    // ------------------------------------------------------------------
+    //  Tema / cores (página Temas). O padrão mantém o visual atual.
+    // ------------------------------------------------------------------
+    /// <summary>Preset de tema: default, green, cyan, blue, purple, orange, red, custom.</summary>
+    public string ThemePreset { get; set; } = "default";
+    /// <summary>Cor de destaque personalizada (#RRGGBB) quando o preset é custom.</summary>
+    public string ThemeAccent { get; set; } = "#FF2E9A";
+
+    // ------------------------------------------------------------------
+    //  Overlay em jogo F9/F10 (página Temas). As cores e o ícone vêm do
+    //  runtime próprio do BRLauncher; a cor de destaque segue o tema atual.
+    // ------------------------------------------------------------------
+    /// <summary>Canto da tela onde o overlay F9 aparece: top-left | top-right | bottom-left | bottom-right.</summary>
+    public string OverlayPosition { get; set; } = "top-left";
+    /// <summary>Opacidade do painel do overlay (40..100%).</summary>
+    public int OverlayOpacity { get; set; } = 80;
+    /// <summary>Escala do menu F10 (75..115%).</summary>
+    public int OverlayMenuScale { get; set; } = 100;
+
 
     /// <summary>Opções de lançamento guardadas quando o perfil PC Fraco é ativado.</summary>
     public LaunchSnapshot? SavedLaunch { get; set; }
@@ -131,6 +151,7 @@ public sealed class LauncherConfig
                 var loaded = JsonSerializer.Deserialize<LauncherConfig>(File.ReadAllText(ConfigPath));
                 if (loaded != null)
                 {
+                    loaded.ExpandPortablePaths();
                     loaded.Sanitize();
                     var changed = loaded.UpgradeLegacyPaths();
                     if (changed || loaded._legacyRuntimeRootPresent)
@@ -257,9 +278,37 @@ public sealed class LauncherConfig
         try
         {
             Directory.CreateDirectory(ConfigDir);
-            File.WriteAllText(ConfigPath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            // Grava os caminhos em forma portátil (relativos ao launcher ou com
+            // %APPDATA%/%LOCALAPPDATA%/%USERPROFILE%) para o config não guardar
+            // nomes de usuário/pastas pessoais da máquina.
+            var portable = PortableCopy();
+            File.WriteAllText(ConfigPath, JsonSerializer.Serialize(portable, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch { /* não deixa o app cair por causa de I/O */ }
+    }
+
+    private void ExpandPortablePaths()
+    {
+        GameDir = AppPaths.ExpandPortablePath(GameDir);
+        ExecPackDir = AppPaths.ExpandPortablePath(ExecPackDir);
+        RuntimeRoot = AppPaths.ExpandPortablePath(RuntimeRoot);
+        DataDir = AppPaths.ExpandPortablePath(DataDir);
+        CacheDir = AppPaths.ExpandPortablePath(CacheDir);
+        ModsDir = AppPaths.ExpandPortablePath(ModsDir);
+        UpdateFeed = AppPaths.ExpandPortableLocation(UpdateFeed);
+    }
+
+    private LauncherConfig PortableCopy()
+    {
+        var copy = (LauncherConfig)MemberwiseClone();
+        copy.GameDir = AppPaths.ToPortablePath(GameDir);
+        copy.ExecPackDir = AppPaths.ToPortablePath(ExecPackDir);
+        copy.RuntimeRoot = AppPaths.ToPortablePath(RuntimeRoot);
+        copy.DataDir = AppPaths.ToPortablePath(DataDir);
+        copy.CacheDir = AppPaths.ToPortablePath(CacheDir);
+        copy.ModsDir = AppPaths.ToPortablePath(ModsDir);
+        copy.UpdateFeed = AppPaths.ToPortableLocation(UpdateFeed);
+        return copy;
     }
 
     /// <summary>
@@ -334,6 +383,16 @@ public sealed class LauncherConfig
     /// <summary>Corrige valores fora da faixa aceita pelo runtime (igual ao Config::load do upstream).</summary>
     private void Sanitize()
     {
+        ThemePreset = (ThemePreset ?? "default").Trim().ToLowerInvariant();
+        if (ThemePreset is not ("default" or "custom" or "green" or "cyan" or "blue" or "purple" or "orange" or "red" or "lime"))
+            ThemePreset = "default";
+        ThemeAccent = (ThemeAccent ?? "#FF2E9A").Trim();
+        if (ThemeAccent.Length > 16) ThemeAccent = "#FF2E9A";
+        OverlayPosition = (OverlayPosition ?? "top-left").Trim().ToLowerInvariant();
+        if (OverlayPosition is not ("top-left" or "top-right" or "bottom-left" or "bottom-right"))
+            OverlayPosition = "top-left";
+        OverlayOpacity = OverlayOpacity <= 0 ? 80 : Math.Clamp(OverlayOpacity, 40, 100);
+        OverlayMenuScale = OverlayMenuScale <= 0 ? 100 : Math.Clamp(OverlayMenuScale, 75, 115);
         UpdateFeed = (UpdateFeed ?? "").Trim();
         if (UpdateFeed.Length > 2000) UpdateFeed = UpdateFeed[..2000];
         GameDir = (GameDir ?? "").Trim();
