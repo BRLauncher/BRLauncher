@@ -28,8 +28,8 @@ para os dados do usuário e reproduzível para quem compila ou publica.
 - Publicação single-file self-contained comprimida (~75 MB), sem exigir .NET
   instalado no PC do usuário.
 - Build Release verificado com **0 avisos / 0 erros**.
-- Workflow de CI em `.github/workflows/build.yml` compila em `windows-latest`
-  a cada push/PR e em execução manual.
+- Validação feita localmente (build + `--selftest`); o repositório não depende
+  de GitHub Actions para compilar ou distribuir.
 
 ```powershell
 dotnet build Gta6Launcher.csproj -c Release --no-restore
