@@ -1,0 +1,160 @@
+# FPS, desempenho e overlay F9/F10
+
+O BRLauncher foi projetado para mostrar **quantos FPS o jogo está rodando** de
+forma clara e agir para manter **qualidade visual** e **estabilidade** em primeiro
+lugar, sem prometer ganhos irreais nem forçar configurações arriscadas.
+
+## 1. FPS na página Início
+
+O cartão **FPS AGORA** (`MainWindow.xaml`) exibe:
+
+- **FPS atual** (`FpsValue`) e **tempo de frame** em ms (`FpsSub`);
+- resolução de renderização e saída do DLSS (`render ➜ output`) quando o log
+  informa;
+- alerta do advisor do runtime (`PerfAlert`), quando existir;
+- estado `Parado`, `… aguardando o jogo` ou valor numérico.
+
+### De onde vem o número
+
+`Services/LogReader.cs` lê o final do log ao vivo do runtime:
+
+```text
+%APPDATA%\BRLauncher\logs\launcher.log
+```
+
+O caminho é definido por `LARP_DATA_DIR`/`LARP_CACHE_DIR` e `LARP_LOG=info` no
+ambiente de lançamento (`GameRunner.ApplyCommon`). A cada segundo,
+`RefreshStats` chama `LogReader.Tail(200)` e `LogReader.Parse(...)`, que
+interpretam:
+
+- `<fps> fps, <ms> ms/frame` → FPS e frame time;
+- `DLSS: feature made render=<WxH> output=<WxH>` → resoluções de render/output;
+- `neural rendering: feature made ... model=<WxH>` → modelo NR;
+- `advisor: alert shown kind=<tipo> summary=<texto>` → aviso exibido.
+
+O último valor válido encontrado no trecho lido é usado. Quando o jogo não está
+em execução (`GameRunner.IsRunning`), o card mostra `—`. A leitura é somente
+local, sem envio de dados para a internet.
+
+## 2. Overlay em jogo (F9 / F10)
+
+- **F9**: abre/fecha o painel de desempenho (FPS, frame time, GPU/VRAM,
+  pipelines e avisos).
+- **F10**: abre/fecha o menu de ajustes do overlay.
+- **F9 é exclusivo da overlay**: `RuntimeTweaksService` altera todos os
+  `menyooConfig.ini` do runtime (`detached_cam_hotkey = NONE`) antes de abrir o
+  jogo, com backup em `Backups/`. O atalho F9 do Menyoo (Free Cam/Object
+  Spooner) deixa de existir.
+- O runtime é o `BRLauncherGame.exe` com marca própria
+  (`BRLauncher-runtime.brand`), logotipo neon, título **BR LAUNCHER** e paleta
+  do launcher.
+- O launcher envia ao runtime:
+  - `LARP_PERF_OVERLAY=1|0` (liga/desliga o painel);
+  - `LARP_OVERLAY_THEME=...` (paleta do tema atual);
+  - `LARP_PANEL_POSITION=top-left|top-right|bottom-left|bottom-right`;
+  - `LARP_OVERLAY_OPACITY=40%..100%`;
+  - `LARP_MENU_SCALE=75%..115%`.
+
+Configurável na página **Temas → OVERLAY EM JOGO (F9 / F10)** ou na seção
+correspondente em **Avançado**. Salvar alterações grava em `Dados/config.json`;
+o runtime lê as variáveis na próxima inicialização.
+
+### Anti-serrilhado e qualidade visual
+
+O overlay modificado usa logotipo filtrado por área com borda circular suave,
+polígonos com 16 amostras verticais e texto por cobertura; a interface WPF usa
+`TextFormattingMode=Ideal` e `BitmapScalingMode=HighQuality`.
+
+## 3. Perfis de qualidade e desempenho
+
+O **ESCANEAR PC** (`HardwareScanner` + `HardwareAdvisor`) lê GPU/VRAM/driver
+(`nvidia-smi` ou registro), RAM, CPU/threads, resolução/refresh da tela,
+pagefile, HAGS e presença de `nvngx_dlssnr.dll` (DLSS 5 NR). A escolha do perfil
+segue:
+
+| Perfil | Condição | Ajuste de qualidade |
+| --- | --- | --- |
+| **Máximo (DLSS 5)** | VRAM ≥ 22 GB, RAM ≥ 30 GB e NR instalado | NR 100%, RT hardware se suportado, DLSS qualidade, FG DLSS 2x |
+| **Qualidade (DLSS 5)** | VRAM ≥ 14 GB, RAM ≥ 24 GB e NR instalado | NR 75%, RT hardware se suportado, DLSS qualidade, FG DLSS 2x |
+| **Equilibrado** | VRAM ≥ 9,5 GB e RAM ≥ 15,5 GB | NR 50% se disponível, RT hardware se suportado, DLSS qualidade, FG DLSS 2x |
+| **Desempenho** | VRAM ≥ 6,5 GB e RAM ≥ 15,5 GB | NR off, DLSS desempenho, FG DLSS 2x, RT hardware se suportado |
+| **PC Fraco** | RAM ≤ 12,5 GB, VRAM < 6 GB ou ≤ 4 threads | Tudo no mínimo, RT off, 1920×1080, console Series S |
+| **Hardcore** | Perfil extremo opcional | Tudo no mínimo, DLSS desempenho, 1280×720 |
+
+Regras adicionais:
+
+- Em GPU não NVIDIA, o upscaler/frame generation é trocado para **FSR** ou
+  **XeSS** e o Neural Rendering é desligado.
+- Sem o modelo NR (ou em GPU não NVIDIA), `disableNr` é aplicado e o perfil não
+  usa DLSS 5 NR.
+- Resolução padrão é a nativa da tela; no PC Fraco vira 1920×1080. Ultrawide é
+  ativado conforme a tela.
+- O launcher salva backup do `settings.ini` antes de aplicar qualquer perfil.
+
+### Limite de FPS e opções de lançamento
+
+Em **Gráficos** e **Avançado** (`Models/LauncherConfig.cs` → `GameRunner`):
+
+- `FrameRate` → `LARP_FRAME_RATE` (limite de FPS; padrão 120);
+- `Resolution` → `LARP_RESOLUTION` (ou padrão do runtime);
+- `Vsync` → `LARP_VSYNC`; `AllowTearing` → `LARP_NO_TEARING` invertido;
+- `AsyncCompute` → `LARP_ASYNC_COMPUTE`;
+- `Rt` → `LARP_RT` (`off`/`hardware`/outros suportados);
+- `Console` → argumento `--console series-s|series-x`;
+- `SkipIntro` → `-skipToIIS`;
+- `StreamBudgetMb` / `CardBudgetMb` → `--stream-budget` / `--card-budget`;
+- `DlssPreset` → `LARP_DLSS_PRESET`; `DlssInt8` → `LARP_DLSS_INT8` +
+  `LARP_DLSS_INT8_DIR`; `MipBias` → `LARP_MIP_BIAS`; `SubrenderWorkers` →
+  `LARP_SUBRENDER_WORKERS`;
+- `LazyPipelines` → `LARP_LAZY_PIPELINES`; `HidePipelineBanner` →
+  `LARP_HIDE_PIPELINE_BANNER`;
+- `WeatherFix` / `RainFix` → `LARP_WEATHER_FIX` / `LARP_RAIN_FIX`;
+- `GpuCrashDiagnostics` → `LARP_D3D12_DRED`;
+- `UseMfgUnlocker` → `LARP_MFG_UNLOCKER`;
+- `KeptMipsMb` / `DStorageCacheGb` → `LARP_KEPT_MIPS_MB` /
+  `LARP_DSTORAGE_CACHE_GB`;
+- `PsInput`, `DsTriggers`, `DsHaptics`, `DsTriggerStrength`, `DsLightbar` →
+  variáveis `LARP_DUALSENSE`, `LARP_DS_SDL`, `LARP_DS_TRIGGERS`,
+  `LARP_DS_HAPTICS`, `LARP_DS_TRIGGER_STRENGTH`, `LARP_DS_LIGHTBAR`.
+
+`GameRunner` limpa todas as variáveis gerenciadas antes de cada lançamento e
+eleva a prioridade da sessão para `AboveNormal` (quando `AutoProcessPriority`
+está ligado), sem prioridade `High` nem afinidade fixa — o Windows reverte tudo
+naturalmente ao fechar o jogo.
+
+## 4. Preparação offline de shaders
+
+Em **PC Setup** ou no botão **Carregar shaders**, o launcher executa o runtime
+com `prepare-shaders` nos modos **Rápido**, **Balanceado** ou **Completo** (ou
+fallback `translate` quando o runtime não conhece o subcomando). O objetivo é
+evitar engasgos de compilação de shaders durante a partida. O progresso e o log
+aparecem ao vivo na página **Tarefas** e em `Dados/`.
+
+## 5. Estabilidade de FPS
+
+O launcher evita promessas agressivas e prioriza ações seguras:
+
+- Perfis conservadores e backup antes de alterar `settings.ini`.
+- Verificação de pagefile gerenciado pelo Windows, HAGS, GPU de alto
+  desempenho, perfil de shader heap NVIDIA e overlays externos conflitantes no
+  **PC Setup**.
+- `MemoryOptimizer` libera apenas memória ociosa do próprio launcher; nunca
+  força o jogo a paginar para o disco (o que pioraria FPS/stutter).
+- Tweak de câmera evita briga entre o override F7 do runtime e o Kerosene F12.
+- F9 exclusivo da overlay elimina conflito com o F9 do Menyoo.
+- Runtime só é atualizado com o jogo fechado e com backup.
+
+## 6. Diagnóstico rápido de FPS baixo
+
+1. Confira o card **FPS AGORA** e o painel **F9** para ver FPS, frame time e
+   alertas.
+2. Rode **ESCANEAR PC** e aplique o perfil recomendado; se estiver em
+   **Máximo/Qualidade** com pouca VRAM/RAM, teste **Equilibrado** ou
+   **Desempenho**.
+3. Rode **PC Setup**: pagefile pequeno, HAGS desligado, GPU integrada em uso,
+   shader heap baixo e overlays externos (NVIDIA App, Discord, etc.) aparecem
+   como avisos com correção quando seguro.
+4. Feche programas em segundo plano e confira se a pasta `shader-replace` e o
+   modelo DLSS 5 estão completos em **Runtimes**.
+5. Se o jogo travar ou cair para poucos FPS, use **PC Fraco** ou **Hardcore**
+   como teste de isolamento e verifique os logs em **Logs**.

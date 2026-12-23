@@ -1,0 +1,76 @@
+# Histórico de versões do BRLauncher
+
+Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
+o projeto segue versionamento semântico (`MAJOR.MINOR.PATCH`).
+
+## [1.7.0] — 2026-12-22
+
+### Adicionado
+- Overlay em jogo **F9/F10** com logotipo neon do BRLauncher, título `BR LAUNCHER`,
+  paleta sincronizada com o tema do launcher (`LARP_OVERLAY_THEME`) e opções de
+  posição, opacidade e escala do menu.
+- Página **Temas** com 8 presets neon, cor personalizada com seletor nativo e
+  configuração do overlay.
+- Biblioteca de mods `Mods\` (Fontes, Prontos, Compilados, Pacotes) com
+  compilação via `build.bat`/MSVC e geração de `.zip` + `SHA256SUMS.txt`.
+- Instalação segura de mods pelo GitHub ou por arquivo local (`.zip`, `.asi`,
+  `.dll`), com limites de tamanho, bloqueio de executáveis, SHA-256 e backup.
+
+### Alterado
+- Runtime próprio renomeado para `BRLauncherGame.exe` em `Runtime\BRLauncher`.
+- Tweak de câmera: `first_person=off` no runtime e Kerosene em F4/F12 (1ª pessoa
+  inclusive em veículos).
+- `detached_cam_hotkey` do Menyoo passa a `NONE` em todos os `menyooConfig.ini`
+  do runtime, deixando **F9 exclusivo da overlay**.
+- README, LEIA-ME e documentação técnica (`docs/`) revisados.
+
+### Corrigido
+- Removido código morto de hotkey/injeção Alt+F3 que não era utilizado pelo
+  runtime atual.
+- Sanitização de caminhos pessoais no manual e nos dados distribuídos.
+
+### Qualidade
+- Antisserrilhado no overlay (cobertura de área para o logo, polígonos com 16
+  amostras) e nas telas WPF (`TextFormattingMode=Ideal`,
+  `BitmapScalingMode=HighQuality`).
+- Autoteste (`--selftest`) ampliado para verificar marca, ícone, título e cores
+  do overlay, tweaks de câmera/Menyoo, junção e biblioteca de mods.
+
+## [1.6.0] — 2026-12-19
+
+### Adicionado
+- Runtime próprio do BRLauncher com marca `BRLauncher-runtime.brand`
+  (`brlauncher-overlay`), protegido contra sobrescrita automática pelo upstream.
+- Migração automática do layout antigo (`Runtime\VODKA`,
+  `%APPDATA%\app.skuza.vodka`, `%LOCALAPPDATA%\VODKA`) sem apagar dados.
+- Documentação técnica completa em `docs/`.
+
+### Alterado
+- Removida a nomenclatura antiga do runtime dos caminhos e nomes exibidos.
+- Atualização do runtime preserva `mods/`, DLLs, `settings.ini`, `Dados/`,
+  `Perfis/`, `Backups/` e `Atualizacoes/`.
+
+## [1.5.0] — 2026-12-18
+
+### Adicionado
+- Biblioteca de mods `Mods\` com importação de fontes/prontos do runtime.
+- Compilação do Kerosene e de outros mods com `build.bat`/MSVC.
+- Pacotes `.zip` de mods com `SHA256SUMS.txt` e manifesto da biblioteca.
+- Página **Mods** com integridade SHA-256, ativação/desativação e loadouts.
+
+## [1.4.0] — 2026-12-18
+
+### Adicionado
+- Junção automática da build do jogo (`.rpf`/dados) com a pasta do executável
+  (`early_xmas`), com cópia por temporário e verificação SHA-256.
+- Atualização automática do launcher e do runtime (manifesto JSON ou releases
+  GitHub/Gitea), com backup e aplicação apenas com o jogo fechado.
+- Tweaks de câmera: runtime sem override de 1ª pessoa, Kerosene em F4/F12.
+- Ícone neon e identidade visual do BRLauncher.
+
+## [1.0.0 – 1.3.x]
+
+- Base do launcher WPF (.NET 10): perfis de qualidade por GPU/VRAM/RAM,
+  detecção de hardware, PC Setup, catálogo/verificação de runtimes oficiais,
+  leitura de FPS pelo log ao vivo, páginas de Logs/Tarefas e suporte inicial a
+  volante HORI Force (Wheel Bridge).

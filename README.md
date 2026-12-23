@@ -1,263 +1,407 @@
 # BRLauncher
 
-Launcher **pt-BR** para Windows (WPF, .NET 10) com runtime próprio do BRLauncher
-para o GTA VI. O runtime é baseado no projeto upstream
-[skuza-oss/vodka](https://github.com/skuza-oss/vodka) (GPL-3.0-or-later) e roda como
-`Runtime\BRLauncher\BRLauncherGame.exe`. Reúne detecção de hardware e perfis
-gráficos, ajustes de mods/DLLs, preparação offline de shaders, volante HORI Force
-(Wheel Bridge), atualização automática do launcher e do runtime — e junta a
-build do jogo com a pasta do executável (`early_xmas`) antes de abrir o jogo.
+[![Build](https://github.com/BRLauncher/BRLauncher/actions/workflows/build.yml/badge.svg)](https://github.com/BRLauncher/BRLauncher/actions/workflows/build.yml)
+[![Release](https://img.shields.io/github/v/release/BRLauncher/BRLauncher?display_name=tag)](https://github.com/BRLauncher/BRLauncher/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-ff2e9a.svg)](LICENSE)
+[![.NET](https://img.shields.io/badge/.NET-10.0-512bd4.svg)](https://dotnet.microsoft.com/)
+[![Windows](https://img.shields.io/badge/Windows-10%2F11%20x64-0078d4.svg)](#requisitos)
 
-> Este repositório contém **apenas o código e os recursos do launcher**. Build do
-> jogo, `early_xmas`, runtime, mods, dados de usuário, backups e executáveis
-> gerados **não** são versionados (veja [O que fica fora do Git](#o-que-fica-fora-do-git)).
+Launcher **pt-BR** para Windows (WPF, .NET 10) com **runtime próprio** baseado no
+projeto upstream [skuza-oss/vodka](https://github.com/skuza-oss/vodka)
+(GPL-3.0-or-later). Reúne detecção de hardware e perfis de qualidade,
+monitoramento de **FPS em tempo real**, overlay em jogo **F9/F10**, preparação
+offline de shaders, junção build + `early_xmas`, biblioteca de mods, instalação
+segura de mods do GitHub ou de arquivo local, volante HORI Force (Wheel Bridge)
+e atualização automática do launcher e do runtime.
+
+> O repositório contém **código-fonte, recursos visuais e documentação do
+> launcher**. Build do jogo, `early_xmas`, runtime instalado, mods, dados do
+> usuário, backups e executáveis gerados **não** são versionados.
+
+## Download
+
+Baixe o executável mais recente em
+[**Releases**](https://github.com/BRLauncher/BRLauncher/releases/latest)
+(`BRLauncher.exe`, single-file self-contained). O runtime do BRLauncher deve
+estar em `Runtime\BRLauncher` ao lado do executável; instalações antigas em
+`Runtime\VODKA` são migradas automaticamente.
+
+## Índice
+
+- [Visão geral](#visão-geral)
+- [FPS, desempenho e overlay F9/F10](#fps-desempenho-e-overlay-f9f10)
+- [Fontes e runtimes](#fontes-e-runtimes)
+- [Qualidade e estabilidade](#qualidade-e-estabilidade)
+- [Recursos](#recursos)
+- [Requisitos](#requisitos)
+- [Como compilar e publicar](#como-compilar-e-publicar)
+- [Linha de comando](#linha-de-comando)
+- [Como o jogo é montado (build + early_xmas)](#como-o-jogo-é-montado-build--early_xmas)
+- [Atualização automática](#atualização-automática)
+- [Biblioteca de mods (`Mods\`)](#biblioteca-de-mods-mods)
+- [Caminhos portáteis e privacidade](#caminhos-portáteis-e-privacidade)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Documentação completa](#documentação-completa)
+- [O que fica fora do Git](#o-que-fica-fora-do-git)
+- [Licenças e créditos](#licenças-e-créditos)
+
+## Visão geral
+
+O BRLauncher foi feito para entregar a melhor experiência possível de GTA VI no
+PC com foco em **qualidade visual**, **estabilidade** e **desempenho previsível**:
+
+- **Qualidade primeiro**: perfis calibrados por GPU/VRAM, RAM, resolução, HAGS,
+  pagefile e modelo DLSS 5 (Neural Rendering), com upscalers DLSS, FSR e XeSS.
+- **Estabilidade**: backups antes de qualquer alteração, validação SHA-256,
+  escrita atômica por arquivo temporário, tweaks de câmera/hotkeys com reversão
+  e autoteste completo (`--selftest`).
+- **FPS sob controle**: o card **FPS AGORA** na página Início mostra o FPS e o
+  tempo de frame (`ms`) lidos do log ao vivo do runtime; o overlay F9 mostra o
+  painel de desempenho dentro do jogo.
+- **Runtime próprio**: `Runtime\BRLauncher\BRLauncherGame.exe` (baseado no
+  runtime upstream `skuza-oss/vodka`, GPL-3.0-or-later), com marca e overlay
+  personalizados do BRLauncher.
+- **Mods com segurança**: biblioteca local em `Mods\`, instalação a partir de
+  release do GitHub (somente `github.com`, HTTPS, limites de tamanho, bloqueio de
+  extensões executáveis e verificação de SHA-256) ou de arquivo `.zip/.asi/.dll`
+  escolhido pelo usuário.
+- **Tudo portátil**: `Dados\`, `Perfis\`, `Backups\`, `Mods\` e `Runtime\` ficam
+  ao lado do executável; caminhos pessoais em `config.json` são gravados de
+  forma portátil (`%APPDATA%`, `%LOCALAPPDATA%`, `%USERPROFILE%` ou relativos à
+  pasta do launcher).
+
+## FPS, desempenho e overlay F9/F10
+
+### Quantos FPS o jogo está rodando
+
+A página **Início** (`MainWindow.xaml`, cartão `FPS AGORA`) atualiza a cada
+segundo:
+
+- **FPS atual** e **tempo de frame em ms**;
+- resolução de renderização/output do DLSS quando presente;
+- alerta do advisor do runtime, quando houver;
+- estado do jogo (`Parado`, `Em execução`, `aguardando o jogo`).
+
+Os dados vêm de `LogReader` (`Services\LogReader.cs`), que lê o final de
+`%APPDATA%\BRLauncher\logs\launcher.log` e interpreta linhas no formato
+`<fps> fps, <ms> ms/frame`, além de linhas de DLSS/Neural Rendering e avisos do
+advisor. Nenhum dado sai do PC.
+
+### Overlay em jogo
+
+- **F9** = painel de desempenho (FPS, frame time, GPU/VRAM, pipelines e avisos).
+- **F10** = menu de ajustes do overlay.
+- **F9 é exclusivo da overlay**: antes de abrir o jogo o launcher desliga o
+  atalho F9 do Menyoo (`detached_cam_hotkey = NONE` em todos os
+  `menyooConfig.ini` do runtime, com backup em `Backups\`).
+- O tema, logotipo neon e título **BR LAUNCHER** são embutidos no
+  `BRLauncherGame.exe` e sincronizados com o tema do launcher via
+  `LARP_OVERLAY_THEME`.
+- Configurável em **Temas → OVERLAY EM JOGO (F9 / F10)**:
+  ligar/desligar, canto da tela (`LARP_PANEL_POSITION`), opacidade 40–100%
+  (`LARP_OVERLAY_OPACITY`) e escala do menu F10 75–115% (`LARP_MENU_SCALE`).
+
+Veja todos os detalhes em [`docs/FPS-E-DESEMPENHO.md`](docs/FPS-E-DESEMPENHO.md).
+
+### Perfis de qualidade e desempenho
+
+| Perfil | Critério principal | Foco |
+| --- | --- | --- |
+| **Máximo (DLSS 5)** | VRAM ≥ 22 GB, RAM ≥ 30 GB e modelo NR instalado | Qualidade máxima, NR 100%, RT hardware quando suportado |
+| **Qualidade (DLSS 5)** | VRAM ≥ 14 GB, RAM ≥ 24 GB e modelo NR instalado | Melhor equilíbrio visual, NR 75% |
+| **Equilibrado** | VRAM ≥ 9,5 GB e RAM ≥ 15,5 GB | Mais FPS com boa qualidade, NR 50% |
+| **Desempenho** | VRAM ≥ 6,5 GB e RAM ≥ 15,5 GB | Prioridade em FPS, NR off |
+| **PC Fraco** | RAM ≤ 12,5 GB, VRAM < 6 GB ou ≤ 4 threads | Mínimo seguro, 1920×1080, Series S, RT off |
+| **Hardcore** | Perfil extremo opcional | Tudo no mínimo, DLSS desempenho, 1280×720 |
+
+Para GPUs AMD/Intel ou sem o modelo DLSS 5, o launcher troca automaticamente o
+upscaler/frame generation para **FSR** ou **XeSS** e desliga o Neural
+Rendering. O limite de FPS fica em **Configurações → Limite de FPS**
+(`LARP_FRAME_RATE`), com opções de VSync, tearing, Async Compute, DLSS Preset,
+MIP Bias e trabalhadores de sub-render.
+
+## Fontes e runtimes
+
+- **Fontes do launcher**: C#/WPF (.NET 10) em `App.xaml.cs`, `MainWindow.xaml.cs`
+  e `Services\*.cs` (25+ módulos), com estilos em `Theme\Styles.xaml`,
+  recursos em `Assets\`, `Fonts\` (Orbitron, SIL OFL 1.1) e `Resources\`.
+- **Runtime próprio**: `Runtime\BRLauncher\BRLauncherGame.exe`, derivado de
+  `skuza-oss/vodka` (GPL-3.0-or-later), marcado por
+  `BRLauncher-runtime.brand`. Licença e créditos em
+  `Resources\Runtime-LICENSE.txt` e `Dados\Runtime-LICENSE.txt`.
+- **Componentes de runtime verificados por SHA-256**:
+  - Microsoft Direct3D 12 Agility SDK **1.620.2**
+  - NVIDIA DLSS **310.9.16**, DLSS Ray Reconstruction **310.9.16** (opcional),
+    Reflex 2 Frame Warp **310.7** (opcional) e DLSS INT8 Accelerator
+    **0.4.3-bugfix2** (opcional)
+  - NVIDIA Streamline **2.14.16**
+  - Universal MFG-Unlocker **1.7.3** (`dashdogy/MFG-Unlocker`)
+  - AMD FidelityFX SDK **2.4.0** (FSR)
+  - Intel XeSS SDK **3.0.2**
+  - SDL3 **3.4.20**
+- **Script oficial de runtimes**: `Resources\get-runtimes.ps1` (GPL-3.0-or-later)
+  baixa dos servidores oficiais (NuGet, GitHub NVIDIA/AMD/Intel/libsdl) e
+  confere cada arquivo por SHA-256 e assinatura.
+- **Mods e ferramentas de terceiros** (instalados localmente pelo usuário, não
+  redistribuídos): Kerosene, Menyoo DX12, Wheel Bridge, ViceHook, GTA 6 Custom
+  Radio Station e MSVC/Visual Studio Build Tools para compilar mods com
+  `build.bat`.
+- **Ajustes automáticos de compatibilidade** (`RuntimeTweaksService`):
+  `first_person=off` no runtime, Kerosene com menu em **F4** e 1ª pessoa em
+  **F12** (inclusive em veículos), e Menyoo sem F9 para o F9 ficar exclusivo da
+  overlay. Tudo com backup prévio em `Backups\`.
+
+Tabela completa de módulos, versões, origens e políticas de atualização em
+[`docs/FONTES-E-RUNTIMES.md`](docs/FONTES-E-RUNTIMES.md).
+
+## Qualidade e estabilidade
+
+- **Build limpo**: `dotnet build -c Release` sem avisos/erros; publicação
+  single-file self-contained comprimida (~75 MB).
+- **Autoteste completo** (`BRLauncher.exe --selftest`): percorre as 11 páginas,
+  verifica layout do Início e menus, nome do processo/runtime, atualizações e
+  hashes, câmera/Kerosene/Menyoo, marca/cores/posição do overlay, junção
+  build + `early_xmas` e biblioteca de mods (`SHA-256/zip/manifesto`).
+- **Backups automáticos** antes de substituir `settings.ini`, `menyooConfig.ini`,
+  arquivos do jogo/runtime, exe do launcher ou mods.
+- **Integridade**: validação SHA-256 de downloads, runtime, pacotes de mods,
+  arquivos de junção e manifesto de DLLs; cópia por arquivo temporário
+  `.brlauncher.tmp`.
+- **Atualizações seguras**: só aplica runtime com o jogo fechado, preserva mods,
+  DLLs, `settings.ini`, `Dados\`, `Perfis\` e `Backups\`; runtime com marca
+  própria não é sobrescrito pelo upstream.
+- **Privacidade**: nenhum caminho pessoal fixo no código ou nos dados
+  distribuídos; `config.json` usa caminhos portáteis e todos os campos de
+  pasta/arquivo têm seletor nativo (pasta ou arquivo).
+- **Sem telemetria**: o launcher só acessa a rede para atualizações, runtimes
+  oficiais e instalação de mods quando o usuário solicita.
+
+Checklist completo, fluxo de verificação e solução de problemas em
+[`docs/QUALIDADE-E-ESTABILIDADE.md`](docs/QUALIDADE-E-ESTABILIDADE.md).
 
 ## Recursos
 
-- **Início**: botão JOGAR com seleção (Jogar agora ou Carregar shaders e jogar nos
-  modos Rápido, Balanceado e Completo), além dos botões Atualizar e Carregar shaders.
-- **Runtime próprio**: pasta `Runtime\BRLauncher` com `BRLauncherGame.exe` como único
-  executável (GPL-3.0-or-later, baseado no runtime upstream `skuza-oss/vodka`); o
-  jogo aparece como BRLauncher. Licença em `Dados\Runtime-LICENSE.txt`.
-- **Junção build + executável**: o runtime exige `game_scarlett_master.exe`,
-  os `.pad` e os `.rpf` na mesma pasta; o BRLauncher resolve a build, encontra o
-  `early_xmas` e sobrepõe os arquivos com backup e conferência SHA-256.
-- **Perfis rápidos e ESCANEAR PC**: Máximo, Qualidade, Equilibrado, Desempenho,
-  PC Fraco e Hardcore (1280×720), com detecção de GPU/VRAM, driver, RAM, resolução,
-  pagefile, HAGS e modelo DLSS 5.
-- **PC Setup e shaders offline**: verificações do PC e preparação de shaders pelo
-  runtime, com log ao vivo.
-- **Mods, DLLs, runtimes e opções avançadas**: manifesto com SHA-256, ativar/desativar
-  mods, loadouts, verificação de DLLs e ajustes de lançamento (`LARP_*`).
-- **Biblioteca de mods (`Mods\`)**: pasta própria do launcher com fontes, mods prontos,
-  binários compilados e pacotes `.zip`; compila os mods com código-fonte (`build.bat`/MSVC)
-  sem instalar nada em `Runtime\BRLauncher`.
-- **Volante HORI Force**: página Volante com rotação, telemetria e barras de
-  acelerador/freio (somente leitura). O BRLauncher não altera `WheelBridge.ini`.
-- **Overlay F9/F10 do BRLauncher**: o overlay em jogo (F9 desempenho, F10 ajustes e
-  avisos) usa o logotipo neon do BRLauncher, o nome **BR LAUNCHER** e a paleta do
-  launcher (`Theme\Styles.xaml` — fundo `#05030F`, superfícies `#0B0720`/`#120C2D`,
-  destaque `#FF2E9A`, texto `#F5F3FF`). O `BRLauncherGame.exe` é compilado com o
-  overlay modificado (`BRLauncher-runtime.brand`) e o launcher envia a paleta em
-  `LARP_OVERLAY_THEME`. Renderização com anti-aliasing por cobertura: logotipo
-  filtrado por área com borda circular suave, polígonos com 16 amostras verticais e
-  texto com máscaras de cobertura; a interface WPF usa `TextFormattingMode=Ideal` e
-  `BitmapScalingMode=HighQuality`.
-- **Câmera**: desliga o override de 1ª pessoa do runtime (`first_person = off` e
-  `LARP_FIRST_PERSON=off`) e deixa o controle com o Kerosene (menu em **F4**,
-  1ª pessoa em **F12**, inclusive em veículos).
-- **Atualização automática**: verifica o BRLauncher (manifesto JSON/API de releases),
-  baixa com SHA-256/tamanho, faz backup, troca o `.exe` e reinicia; atualiza o
-  runtime do BRLauncher a partir da release oficial do upstream (`skuza-oss/vodka`),
-  preservando mods, DLLs e `settings.ini` (o runtime próprio com overlay/marca do
-  BRLauncher, marcado por `BRLauncher-runtime.brand`, não é substituído pelo upstream).
-- **Migração automática**: na primeira execução após a atualização, a instalação
-  antiga (`Runtime\VODKA`, `%APPDATA%\app.skuza.vodka`, `%LOCALAPPDATA%\VODKA`,
-  `Dados\VODKA-LICENSE.txt`) é renomeada para o layout do BRLauncher, sem apagar
-  dados do usuário.
-- **Extras**: tarefas com progresso em tempo real, logs e ícone neon próprio.
+- **Início**: botão JOGAR com seleção (Jogar agora ou Carregar shaders e jogar
+  nos modos Rápido, Balanceado e Completo), botões Atualizar e Carregar shaders,
+  card de FPS ao vivo, perfis rápidos, status do jogo e tarefas.
+- **Gráficos**: resolução, limite de FPS, VSync, tearing, RT, Async Compute,
+  DLSS (preset, INT8, MIP bias, workers), consoles Xbox Series S/X e perfis.
+- **PC Setup**: verificações de GPU/VRAM, pagefile, HAGS, perfil de shader
+  heap/NVIDIA, GPU de alto desempenho, overlays conflitantes, modelo DLSS 5,
+  pasta `shader-replace` e preparação offline de shaders pelo runtime.
+- **Runtimes**: verificação por SHA-256 dos componentes oficiais e
+  instalação/reparo com `get-runtimes.ps1`.
+- **Mods**: ativar/desativar, loadouts, integridade SHA-256, instalar de link
+  GitHub ou arquivo local (`.zip`, `.asi`, `.dll`), biblioteca `Mods\` com
+  importação de fontes/prontos, compilação via `build.bat`/MSVC e geração de
+  `.zip` + `SHA256SUMS.txt`.
+- **Avançado**: variáveis de ambiente `LARP_*`, orçamento de streaming/card,
+  cache DStorage, MIPs mantidos, diagnósticos de crash, mods nativos, DualSense
+  e perfis de mods.
+- **Logs**: streaming de `launcher.log` com filtro, status do runtime e logs de
+  tarefas.
+- **Volante HORI Force**: rotação, telemetria e barras de acelerador/freio
+  (somente leitura; `WheelBridge.ini` não é alterado).
+- **Temas**: 8 presets neon + cor personalizada (seletor de cor), com
+  sincronização do overlay F9/F10 e destaque no launcher.
+- **Tarefas**: progresso em tempo real de todas as operações.
+- **Migração automática**: renomeia instalação antiga (`Runtime\VODKA`,
+  `%APPDATA%\app.skuza.vodka`, `%LOCALAPPDATA%\VODKA`) sem apagar dados do
+  usuário.
 
 ## Requisitos
 
 - Windows 10/11 x64
-- [.NET 10 SDK](https://dotnet.microsoft.com/) para compilar (o publish atual é
-  framework-dependent: o PC precisa do .NET 10 Desktop Runtime)
-- Runtime do BRLauncher em `Runtime\BRLauncher` (com `BRLauncherGame.exe`; uma
-  instalação antiga em `Runtime\VODKA` é migrada sozinha)
+- [.NET 10 SDK](https://dotnet.microsoft.com/) para compilar (o executável
+  publicado em Release é self-contained e não exige runtime .NET instalado)
+- Runtime do BRLauncher em `Runtime\BRLauncher` com `BRLauncherGame.exe`
 - Uma cópia legal do jogo/build do usuário e a pasta do executável (`early_xmas`)
 
-## Compilar e publicar
+## Como compilar e publicar
 
 ```powershell
-cd Gta6Launcher
+cd BRLauncher
 dotnet build Gta6Launcher.csproj -c Release --nologo -v q
-dotnet publish Gta6Launcher.csproj -c Release -r win-x64 --self-contained false -o "C:\caminho\BRLauncher" --nologo -v q
+dotnet publish Gta6Launcher.csproj -c Release -r win-x64 --self-contained true `
+  /p:PublishSingleFile=true /p:EnableCompressionInSingleFile=true `
+  /p:IncludeNativeLibrariesForSelfExtract=true -o publish --no-restore
 ```
 
-Feche o `BRLauncher.exe` em execução antes de publicar por cima. O publish gera um
-único `BRLauncher.exe` (single-file) e copia `LEIA-ME.txt` e `Atualizacoes\`.
+Feche qualquer `BRLauncher.exe` em execução antes de copiar por cima. O publish
+gera um único `BRLauncher.exe` (single-file self-contained) e copia
+`LEIA-ME.txt` e `Atualizacoes\`.
 
-### Linha de comando
+## Linha de comando
 
 | Comando | Efeito |
 | --- | --- |
-| `BRLauncher.exe --selftest` | Autoteste das telas e dos ajustes; grava `Dados\selftest.log` e capturas |
+| `BRLauncher.exe --selftest` | Autoteste das 11 telas, layout, runtime, overlay, tweaks, junção e mods; grava `Dados\selftest.log` e capturas |
 | `BRLauncher.exe --profile "PC Fraco"` | Aplica um perfil no `settings.ini` do runtime e sai |
 | `BRLauncher.exe --assemble "<build>" "<early_xmas>"` | Só junta as pastas (log em `Dados\juncao-cli.log`) |
 | `BRLauncher.exe --launch` | Junta, salva o config e inicia o jogo sem abrir a janela |
-| `BRLauncher.exe --compilemods` | Importa fontes/prontos, compila os mods com `build.bat` e gera os `.zip` em `Mods\Pacotes\` (log em `Dados\mods-library.log`) |
+| `BRLauncher.exe --compilemods` | Importa fontes/prontos, compila mods com `build.bat` e gera os `.zip` em `Mods\Pacotes\` |
 
 ## Como o jogo é montado (build + `early_xmas`)
 
-O runtime não faz uma fusão mágica de pastas: ele valida e executa
-`<pasta do jogo>\game_scarlett_master.exe`, e o jogo precisa achar os `.rpf`
-(`appdata0.rpf` etc.) na mesma pasta. A build baixada (ex.:
-`hJ0loApXBB5IUcZWBQhK\gta vli xbox\GTA6.Xbox.v1.0.2.1-CYBERLEEK`) tem os dados;
-o `early_xmas` tem o executável e os `.pad` (`11264`, `127265`).
+O runtime valida e executa `<pasta do jogo>\game_scarlett_master.exe`, e o jogo
+precisa achar os `.rpf` (`appdata0.rpf` etc.) na mesma pasta. A build baixada
+tem os dados na pasta interna; o `early_xmas` tem o executável e os `.pad`.
 
-`Services\GameAssemblyService.cs` faz o seguinte antes de abrir o jogo (e também
-no PC Setup, na preparação de shaders e no botão **Configurações → Juntar pastas
-agora**):
+`Services\GameAssemblyService.cs` faz:
 
-1. **Resolve a build** (`ResolveBuildDir`): aceita a pasta da build ou a pasta raiz
-   baixada (`hJ0lo…`) e desce até 3 níveis priorizando a pasta com
-   `game_scarlett_master.exe` + `.rpf`, ignorando `cache`, `data`, `pack`, `bin`,
-   `mods` etc.
+1. **Resolve a build** (`ResolveBuildDir`): aceita a pasta da build ou uma
+   acima dela e desce até 3 níveis priorizando a pasta com
+   `game_scarlett_master.exe` + `.rpf`.
 2. **Localiza o executável** (`FindExecPack`): usa `ExecPackDir` se configurado;
    senão procura `early_xmas` ao lado/acima da build, em pastas vizinhas, em
-   `Downloads\early_xmas` ou ao lado do launcher. Rejeita pastas com `.rpf` (outra
-   build) ou que contenham a build.
-3. **Junta** (`Assemble`): para cada arquivo do pacote, se o destino não existe ou
-   tem conteúdo diferente (tamanho + SHA-256), guarda a versão antiga em
-   `Backups\Jogo_<datahora>\`, copia por arquivo temporário `.brlauncher.tmp` e
-   confere o SHA-256 no destino. Arquivos idênticos não são escritos. Nada é
-   apagado; `BRLauncherGame.exe` e `WheelBridge.ini` nunca são tocados.
+   `Downloads\early_xmas` ou ao lado do launcher.
+3. **Junta** (`Assemble`): copia somente o que falta ou difere (tamanho +
+   SHA-256), guarda a versão antiga em `Backups\Jogo_<datahora>\`, escreve por
+   `.brlauncher.tmp` e confere o hash no destino. Nada é apagado;
+   `BRLauncherGame.exe` e `WheelBridge.ini` nunca são tocados.
 4. **Valida e registra**: confere executável, `.pad` e `.rpf`, grava
    `Dados\juncao.log` e normaliza `GameDir`/`ExecPackDir` no `config.json`.
-
-No estado atual, o executável e os `.pad` do `early_xmas` já são byte-idênticos aos
-da build — a junção apenas confere (`3 idênticos, 0 copiados`). Se o `early_xmas`
-mudar, só o que diferir é substituído, com backup.
 
 ## Atualização automática
 
 Configurável em **Configurações → Atualizações automáticas**:
 
-- **BRLauncher**: fonte por `BRLAUNCHER_UPDATE_FEED` (variável de ambiente) >
-  campo *URL do manifesto* > `Atualizacoes\manifest.json` ao lado do `.exe`. Aceita
-  manifesto JSON simples (`version`, `url`, `sha256`, `size`, `notes`, `published`) ou
-  API de releases GitHub/Gitea (asset `BRLauncher*.zip`). O zip precisa ter
-  `BRLauncher.exe` na raiz; depois de conferir, o aplicador faz backup em
-  `Backups\Atualizacao-…`, troca o `.exe` e reabre o launcher. Modelo em
-  `Atualizacoes\manifest.exemplo.json`.
-- **Runtime do BRLauncher**: consulta as releases oficiais do upstream
-  `skuza-oss/vodka`, baixa o asset win64 (`vodka-win64.zip`), confere o SHA-256,
-  extrai e adapta o pacote (executável renomeado para `BRLauncherGame.exe`;
-  launcher e documentação antigos descartados) e aplica sobre `Runtime\BRLauncher`
-  com backup em `Backups\Runtime-…`, preservando `mods\`, DLLs, `settings.ini`,
-  `Dados\`, `Perfis\`, `Backups\`, e `Atualizacoes\`. Só aplica com o jogo fechado.
-  Se a pasta do runtime tiver o marcador `BRLauncher-runtime.brand` (runtime
-  compilado com o overlay/logotipo/cores do BRLauncher), a troca pelo pacote do
-  upstream é desativada para não perder a marca; o status informa isso.
+- **BRLauncher**: fonte por `BRLAUNCHER_UPDATE_FEED` > campo URL do manifesto >
+  `Atualizacoes\manifest.json` ao lado do `.exe`. Aceita manifesto JSON simples
+  (`version`, `url`, `sha256`, `size`, `notes`, `published`) ou API de releases
+  GitHub/Gitea (asset `BRLauncher*.zip`). O zip precisa ter `BRLauncher.exe` na
+  raiz; depois de conferir, o aplicador faz backup em
+  `Backups\Atualizacao-...`, troca o `.exe` e reabre o launcher.
+- **Runtime do BRLauncher**: consulta releases oficiais do upstream
+  `skuza-oss/vodka`, baixa o asset win64, confere SHA-256, extrai e adapta o
+  pacote (executável renomeado para `BRLauncherGame.exe`), aplica sobre
+  `Runtime\BRLauncher` com backup em `Backups\Runtime-...` e preserva
+  `mods\`, DLLs, `settings.ini`, `Dados\`, `Perfis\`, `Backups\` e
+  `Atualizacoes\`. Só aplica com o jogo fechado. Runtime com o marcador
+  `BRLauncher-runtime.brand` não é substituído pelo upstream.
 
-Verificação ao abrir e a cada 6 h; logs em `Dados\Updates\update.log`.
+Verificação ao abrir e a cada 6 horas; log em `Dados\Updates\update.log`.
 
 ## Biblioteca de mods (`Mods\`)
 
-A página **Mods** tem o cartão *Biblioteca de mods do BRLauncher*, com os botões
-**Compilar mods e gerar zips**, **Importar mods do runtime** e **Abrir pasta Mods**.
-A pasta fica ao lado do `BRLauncher.exe` e é gerada em tempo de execução (não entra
-no Git):
+A página **Mods** tem o cartão *Biblioteca de mods do BRLauncher*, com
+**Compilar mods e gerar zips**, **Importar mods do runtime** e **Abrir pasta
+Mods**. A pasta fica ao lado do `BRLauncher.exe`:
 
 ```text
 Mods/
   Fontes/       código-fonte copiado de Runtime\BRLauncher\mods (ex.: Kerosene-main)
   Prontos/      mods prontos (.asi/.dll, pastas de dados e documentação)
-  Compilados/   <Mod>\<Mod>.asi + <Mod>\<Mod>\ (dados) + build-info.json + build.log
+  Compilados/   <Mod>\<Mod>.asi + <Mod>\<Mod>\ + build-info.json + build.log
   Pacotes/      .zip do mod compilado e dos mods prontos + SHA256SUMS.txt
   mods-library.json   manifesto (nome, versão, tamanho, arquivos, SHA-256, data)
   LEIA.txt            guia da pasta
 ```
 
-`Services\ModsLibraryService.cs` faz o fluxo:
+`Services\ModsLibraryService.cs` importa fontes/prontos **somente para leitura**
+do runtime, compila cada fonte com `build.bat` (MSVC/Visual Studio Build Tools
+via `vswhere`) em área temporária, empacota os `.zip` com backup e grava
+manifesto/SHA256SUMS/log. Nada é instalado no runtime automaticamente.
 
-1. **Importa** fontes e mods prontos de `Runtime\BRLauncher\mods` **somente para leitura**
-   (o runtime não é alterado). Logs, `.off`/`.disabled` e pastas `*UpdateStaging_*`
-   são ignorados; `WheelBridge.ini` nunca é sobrescrito na biblioteca.
-2. **Compila** cada fonte com `build.bat` (MSVC/Visual Studio Build Tools, via
-   `vswhere`) numa área temporária; o artefato (`build\*.asi`/`*.dll`) e a pasta
-   `data\` vão para `Compilados\<Mod>\`, com `build-info.json` e SHA-256.
-3. **Empacota**: o mod compilado vira `Pacotes\<Mod>-<versão>.zip` (asi + dados +
-   `LEIA.txt` + licenças) e os mods prontos viram `Pacotes\<nome>.zip`. Arquivos
-   substituídos são guardados antes em `Backups\Mods_<datahora>\`.
-4. **Registra**: grava `mods-library.json`, `Pacotes\SHA256SUMS.txt` e
-   `Dados\mods-library.log`.
+**Instalar mod**: em **Mods → INSTALAR MOD DO GITHUB** cole o link do
+repositório/release; em **INSTALAR MOD DE ARQUIVO** escolha um `.zip`, `.asi`
+ou `.dll` local. O instalador baixa apenas de `github.com` (HTTPS), respeita
+limites de tamanho, confere SHA-256 quando publicado, bloqueia extensões
+executáveis, valida o conteúdo e instala na pasta `mods` do runtime com backup
+em `Backups\ModsInstall_<datahora>\` e registro em
+`Dados\mods-install-manifest.json` / `Dados\mods-install.log`.
 
-Nada é instalado no runtime automaticamente: para usar o mod compilado, copie o
-conteúdo do `.zip` para `Runtime\BRLauncher\mods` com o jogo fechado (instruções no
-`LEIA.txt` do pacote). O autoteste confere a pasta, os hashes, os zips e o manifesto
-(`biblioteca-mods: OK`).
+## Caminhos portáteis e privacidade
+
+- `Dados\config.json` nunca contém nome de usuário/máquina fixo: pastas internas
+  viram caminhos relativos ao executável; pastas do perfil usam variáveis
+  (`%APPDATA%`, `%LOCALAPPDATA%`, `%USERPROFILE%`) e são expandidas ao carregar.
+- Todos os campos de pasta/arquivo (jogo, `early_xmas`, runtime, dados, cache,
+  mods, feed de atualização e mod local) têm botão de seleção nativa.
+- Logs e relatórios gerados em tempo de execução ficam em `Dados\` e podem
+  conter caminhos locais da sua máquina; eles não são versionados.
+- Nenhum token, senha ou credencial é embutido no executável.
 
 ## Estrutura do projeto
 
 ```text
-Gta6Launcher/
-  App.xaml(.cs)           ponto de entrada e comandos (--profile, --assemble, --launch)
-  MainWindow.xaml(.cs)    interface, telas, fluxos e autoteste
-  Models\LauncherConfig.cs  configuração persistida (config.json em Dados\)
+BRLauncher/
+  App.xaml(.cs)             entrada e comandos de linha (--profile, --assemble, --launch)
+  MainWindow.xaml(.cs)      interface, telas, fluxos e autoteste
+  Models\LauncherConfig.cs  configuração persistida (Dados\config.json)
   Services\
-    GameAssemblyService.cs  junção build + early_xmas
-    GameRunner.cs           monta o ambiente LARP_* e inicia o BRLauncherGame.exe
-    LegacyMigrationService.cs  migra a instalação antiga para o layout do BRLauncher
-    ModsLibraryService.cs   pasta Mods\, importação, compilação e pacotes .zip
-    RuntimeTweaksService.cs câmera 1ª pessoa/Kerosene (F4/F12), com backup
-    UpdateService.cs        auto-atualização do launcher e do runtime
-    PcSetupService.cs       verificações do PC Setup e preparação de shaders
-    SettingsService.cs      perfis e settings.ini do runtime
-    (demais serviços: mods, runtimes, DLLs, volante, logs etc.)
-  Theme\Styles.xaml       estilos e cores neon
-  Assets\                 imagens de fundo/banners e arte do ícone
-  Fonts\                  Orbitron (SIL OFL 1.1) + OFL-Orbitron.txt
-  Resources\              Runtime-LICENSE.txt, get-runtimes.ps1
-  Atualizacoes\           manifest.exemplo.json e LEIA.txt
-  LEIA-ME.txt             manual completo do usuário
-  app.ico, app.manifest, AssemblyInfo.cs, Gta6Launcher.csproj
+    AppPaths.cs             raiz portátil, dados, perfis, backups e caminhos portáteis
+    GameAssemblyService.cs  junção build + early_xmas com SHA-256 e backup
+    GameRunner.cs           ambiente LARP_*, prioridade e inicialização do runtime
+    GameRunner.cs / SettingsService.cs / IniFile.cs   perfis e settings.ini
+    HardwareScanner.cs      leitura de GPU/VRAM/RAM/CPU/tela/pagefile/HAGS e recomendação
+    PcSetupService.cs       PC Setup, correções com UAC e preparação offline de shaders
+    RuntimesService.cs      catálogo SHA-256 dos runtimes e verificação/reparo
+    UpdateService.cs        atualização do launcher e do runtime
+    ModsService.cs          ativar/desativar mods, integridade e perfis
+    ModsLibraryService.cs   biblioteca Mods\ (fontes, prontos, compilados, pacotes)
+    GitHubModInstallService*.cs  instalação segura de mods do GitHub/arquivo local
+    RuntimeTweaksService.cs câmera/Kerosene (F4/F12) e F9 exclusivo da overlay
+    ThemeService.cs         temas de cor e especificação do overlay
+    ColorPickerDialog.cs    seletor de cor personalizado
+    LogReader.cs            leitura de FPS/frame time/DLSS/alertas do log ao vivo
+    WheelBridgeService.cs / WheelInputService.cs  volante HORI Force
+    LegacyMigrationService.cs  migração automática do layout antigo
+    MemoryOptimizer.cs / TaskCenter.cs / SynthScene.cs / Fx.cs / SystemInfo.cs
+  Theme\Styles.xaml         estilos, cores neon e animações
+  Assets\                   imagens de fundo/banners e ícone
+  Fonts\                    Orbitron (SIL OFL 1.1) + licença
+  Resources\                Runtime-LICENSE.txt (GPL-3.0-or-later) e get-runtimes.ps1
+  Atualizacoes\             manifest.exemplo.json e LEIA.txt
+  docs\                     documentação técnica completa
+  CHANGELOG.md              histórico de versões
+  LEIA-ME.txt               manual completo do usuário (pt-BR)
 ```
+
+## Documentação completa
+
+- [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md) — fluxo de inicialização,
+  serviços, configuração, variáveis `LARP_*` e comandos.
+- [`docs/FONTES-E-RUNTIMES.md`](docs/FONTES-E-RUNTIMES.md) — código-fonte,
+  runtime próprio, componentes de runtime com versões/origens/hashes, mods de
+  terceiros, licenças e política de atualização.
+- [`docs/FPS-E-DESEMPENHO.md`](docs/FPS-E-DESEMPENHO.md) — como o FPS é medido e
+  exibido, overlay F9/F10, perfis de qualidade, limites e ajustes de estabilidade.
+- [`docs/QUALIDADE-E-ESTABILIDADE.md`](docs/QUALIDADE-E-ESTABILIDADE.md) —
+  garantias de qualidade, backups, autoteste, segurança dos downloads e
+  checklist de verificação.
+- [`CHANGELOG.md`](CHANGELOG.md) — mudanças por versão.
+- [`LEIA-ME.txt`](LEIA-ME.txt) — manual do usuário final, com passo a passo,
+  pastas, perfis e histórico detalhado.
 
 ## O que fica fora do Git
 
 O `.gitignore` exclui:
 
 - `bin/`, `obj/`, `.vs/` e arquivos de usuário/IDE;
-- `Dados/`, `Backups/`, `Perfis/`, `Runtime/`, `Volante/` — config local, perfis,
-  backups, runtime/mods e volante;
+- `Dados/`, `Backups/`, `Perfis/`, `Runtime/`, `Volante/` — config local,
+  perfis, backups, runtime/mods e volante;
 - `Atualizacoes\manifest.json` (feed de produção) e zips de atualização;
 - logs, temporários e `*.brlauncher.tmp`.
 
-Também não pertencem ao repositório: a build do jogo, `early_xmas`, o jogo em si e
-quaisquer executáveis publicados.
+Também não pertencem ao repositório: a build do jogo, `early_xmas`, o jogo em si
+e quaisquer executáveis publicados fora das Releases.
 
-## Terceiros, licenças e marcas
+## Licenças e créditos
 
-- **Runtime do BRLauncher**: derivado do runtime upstream `skuza-oss/vodka`
-  (GPL-3.0-or-later). O BRLauncher usa o runtime instalado localmente e inclui o
-  aviso da licença em `Resources\Runtime-LICENSE.txt` (extraído para
-  `Dados\Runtime-LICENSE.txt`).
+- **BRLauncher**: **MIT License** (veja [`LICENSE`](LICENSE)).
+- **Runtime do BRLauncher**: derivado de `skuza-oss/vodka`
+  (GPL-3.0-or-later); aviso em `Resources\Runtime-LICENSE.txt`.
+- **Script de runtimes**: `get-runtimes.ps1` do upstream (GPL-3.0-or-later).
 - **Fonte Orbitron**: SIL Open Font License 1.1 (`Fonts\OFL-Orbitron.txt`).
-- **Wheel Bridge** e demais mods/DLLs: obras de terceiros, instaladas no ambiente
-  local do usuário; não são redistribuídas neste repositório. O BRLauncher não
-  modifica `WheelBridge.ini` nem o executável do runtime.
-- **GTA VI / GTA** são marcas da Rockstar Games/Take-Two. Este projeto não é
-  afiliado nem endossado por eles e não distribui arquivos do jogo.
+- **Componentes de runtime**: Microsoft (D3D12 Agility SDK), NVIDIA (DLSS,
+  Streamline, Reflex), AMD (FidelityFX/FSR), Intel (XeSS), SDL (SDL3),
+  `dashdogy/MFG-Unlocker` e `sdli1995/dlssg_for_sm86`, cada um com sua licença
+  preservada nos arquivos baixados.
+- **Mods/DLLs de terceiros** (Kerosene, Menyoo DX12, Wheel Bridge, ViceHook,
+  GTA 6 Custom Radio etc.): obras de terceiros instaladas localmente pelo
+  usuário; este repositório não as redistribui.
 
-### Licen?a do BRLauncher
-
-O c?digo do BRLauncher ? licenciado sob a **MIT License** (veja `LICENSE`).
-
-Isso permite usar, modificar e redistribuir (inclusive comercialmente), desde que
-o aviso de copyright e o texto da licen?a sejam mantidos. O software ? fornecido
-"no estado em que se encontra" (AS IS), sem garantias.
-
-> Observa??o: componentes de terceiros mant?m suas pr?prias licen?as (por exemplo,
-> o runtime derivado de `skuza-oss/vodka` ? GPL-3.0-or-later; a fonte Orbitron ?
-> SIL OFL 1.1). Ao redistribuir um runtime derivado, cumpra tamb?m a licen?a dele.
-
-## Publicar no GitHub
-
-```powershell
-cd Gta6Launcher
-git remote add origin https://github.com/<seu-usuario>/<seu-repo>.git
-git push -u origin main
-```
-
-Antes do push, ajuste a identidade dos commits (veja abaixo) e crie o repositório
-vazio no GitHub (sem README/.gitignore para não conflitar). O push exige
-credenciais do GitHub configuradas na máquina (Git Credential Manager, token ou
-chave SSH).
-
-```powershell
-# identidade do autor (o commit inicial foi feito com identidade neutra local)
-git config user.name "Seu Nome"
-git config user.email "voce@exemplo.com"
-git commit --amend --reset-author --no-edit
-```
+**Aviso legal**: GTA VI, GTA e marcas relacionadas pertencem à Rockstar
+Games/Take-Two Interactive. Este projeto não é afiliado nem endossado por eles
+e não distribui arquivos do jogo.

@@ -12,10 +12,10 @@ COMO USAR
   4. Ao lado do JOGAR: ATUALIZAR verifica/instala atualizações do BRLauncher
      e do runtime do BRLauncher; CARREGAR SHADERS prepara os shaders sem abrir o jogo
   5. Configurações → Pasta do jogo (build) e Pasta do executável (early_xmas):
-     pode apontar para a pasta baixada (ex.: Downloads\hJ0loApXBB5IUcZWBQhK) que
-     o BRLauncher resolve a build, localiza o early_xmas sozinho (campo vazio =
-     detectar) e junta as duas pastas antes de jogar — ver a seção
-     "JUNÇÃO BUILD + EARLY_XMAS" no fim deste arquivo
+     use o botão "Procurar pasta…" para apontar cada pasta (a build baixada
+     pode ser a pasta raiz; o BRLauncher resolve a build interna), localiza o
+     early_xmas sozinho (campo vazio = detectar) e junta as duas pastas antes
+     de jogar — ver a seção "JUNÇÃO BUILD + EARLY_XMAS" no fim deste arquivo
   6. Mods → "Compilar mods e gerar zips": cria/atualiza a pasta Mods\ do
      BRLauncher (fontes, prontos, compilados e pacotes .zip), sem instalar nada
      no runtime do BRLauncher — ver a seção "BIBLIOTECA DE MODS" no fim deste arquivo
@@ -433,6 +433,18 @@ RUNTIME DO BRLAUNCHER / JOGO (atualizado na 1.6.0):
     e BitmapScalingMode=HighQuality. O runtime pr?prio ? marcado por
     BRLauncher-runtime.brand; enquanto esse marcador existir, a atualiza??o do
     upstream (skuza-oss/vodka) fica desativada para n?o perder a marca.
+  - Configuração da overlay F9/F10 (página Temas): na seção "OVERLAY EM JOGO
+    (F9 / F10)" você pode ligar/desligar o painel, escolher o canto da tela
+    (superior/inferior, esquerdo/direito), a opacidade (40% a 100%) e o
+    tamanho do menu F10 (75% a 115%). O logotipo neon e o título BR LAUNCHER
+    vêm embutidos no BRLauncherGame.exe, e a cor de destaque acompanha o tema
+    ou a cor personalizada escolhida no launcher (LARP_OVERLAY_THEME).
+    Salve e reinicie o jogo para aplicar; o progresso aparece ao vivo em
+    Tarefas (categoria OVERLAY). O F9 é exclusivo da overlay: antes de abrir o
+    jogo o launcher ajusta os menyooConfig.ini do runtime e define
+    detached_cam_hotkey = NONE no Menyoo (o Free Cam/Object Spooner deixa de
+    usar F9).
+
   - "Instalar runtime do BRLauncher sozinho" (padrão ligado): com o jogo fechado, baixa
     e aplica automaticamente com progresso na tela e em Tarefas. Com o jogo
     aberto, fica pendente e é aplicado sozinho assim que o jogo fechar; o botão
@@ -520,10 +532,9 @@ COMO O RUNTIME FAZ (o que foi descoberto):
     appdata0.rpf. Ensure game_scarlett_master.exe is in the same folder as
     your .rpf files." e procura o executável via LARP_GAME_DIR (ou no cwd
     /ao lado/um nível acima).
-  - A build baixada (hJ0loApXBB5IUcZWBQhK) tem um wrapper "gta vli xbox"
-    (scripts do LarpCity + exe) e, dentro, a build de verdade
-    GTA6.Xbox.v1.0.2.1-CYBERLEEK com os .rpf. A pasta early_xmas traz o
-    game_scarlett_master.exe e os .pad (11264 e 127265).
+  - A pasta da build baixada pode ter um wrapper intermediário (scripts do
+    LarpCity + exe) e, dentro, a pasta real do jogo com os .rpf. A pasta
+    early_xmas traz o game_scarlett_master.exe e os .pad (11264 e 127265).
   - No caso atual o exe e os .pad do early_xmas já são byte-idênticos aos
     da build; por isso a junção não precisa copiar nada, apenas confere.
     Quando diferirem (ex.: novo early_xmas), o BRLauncher sobrepõe os
@@ -531,7 +542,7 @@ COMO O RUNTIME FAZ (o que foi descoberto):
 
 O QUE O BRLAUNCHER FAZ AGORA (Services\GameAssemblyService.cs):
   1. Resolve a pasta real da build mesmo que você aponte para a pasta raiz
-     baixada (hJ0lo...): desce até 3 níveis priorizando a pasta com
+     baixada: desce até 3 níveis priorizando a pasta com
      game_scarlett_master.exe + .rpf, ignorando cache/data/pack/bin/mods...
   2. Localiza a pasta do executável: campo "Pasta do executável
      (early_xmas)" nas Configurações ou, se estiver vazio, procura
@@ -565,17 +576,15 @@ VALIDAÇÃO (18/12):
   - Sandbox: 1ª execução copiou 3 arquivos (game_scarlett_master.exe
     substituído com backup do antigo + 2 .pad novos), 2ª não copiou nada
     (3 idênticos), 3ª com um .pad alterado copiou só ele e guardou backup.
-  - Ambiente real: config apontado para a pasta raiz
-    %USERPROFILE%\Downloads\build com ExecPackDir vazio;
-    BRLauncher.exe --launch (exit 0) resolveu
-    ...\hJ0loApXBB5IUcZWBQhK\gta vli xbox\GTA6.Xbox.v1.0.2.1-CYBERLEEK,
-    detectou ...\Downloads\early_xmas, conferiu 3 idênticos / 0 copiados e
-    iniciou o BRLauncherGame.exe (PID 11860, janela do jogo renderizando a
-    60 fps); jogo fechado normalmente depois.
+  - Ambiente real: config apontado para a pasta raiz da build baixada com
+    ExecPackDir vazio; BRLauncher.exe --launch (exit 0) resolveu a pasta
+    interna com os .rpf, detectou a pasta early_xmas nas proximidades,
+    conferiu 3 idênticos / 0 copiados e iniciou o BRLauncherGame.exe
+    (janela do jogo renderizando a 60 fps); jogo fechado normalmente depois.
   - Versão 1.4.0; build Release 0 avisos/0 erros; publish em
     Desktop\BRLauncher (BRLauncher.exe 10.284.211 bytes, 1.4.0.0);
     --selftest 10/10 + nome-processo + atualizacoes + inicio + camera +
-    "juncao: OK (build=GTA6.Xbox.v1.0.2.1-CYBERLEEK · executável=early_xmas
+    "juncao: OK (build=GTA6 · executável=early_xmas
     · 3 idêntico(s), 0 pendente(s) · exe=ok, .pad=confere, .rpf=ok)".
   - Repositório Git: README.md na pasta do projeto explica o que entra e o
     que fica fora do Git (bin/obj/Dados/Backups/Runtime/Perfis/Volante),
