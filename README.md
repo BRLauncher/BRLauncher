@@ -1,6 +1,5 @@
 # BRLauncher
 
-[![Build](https://github.com/BRLauncher/BRLauncher/actions/workflows/build.yml/badge.svg)](https://github.com/BRLauncher/BRLauncher/actions/workflows/build.yml)
 [![Release](https://img.shields.io/github/v/release/BRLauncher/BRLauncher?display_name=tag)](https://github.com/BRLauncher/BRLauncher/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-ff2e9a.svg)](LICENSE)
 [![.NET](https://img.shields.io/badge/.NET-10.0-512bd4.svg)](https://dotnet.microsoft.com/)
