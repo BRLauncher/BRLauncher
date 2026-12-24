@@ -54,9 +54,10 @@ principais.
 | Verificação | O que confere |
 | --- | --- |
 | `nome-processo` | `BRLauncherGame.exe` existe e tem o mesmo hash do runtime original; janela = `BRLauncher` |
-| `atualizacoes` | Versão válida, parser de manifesto/releases, SHA-256 e validação de zip offline |
+| `atualizacoes` | Feed padrão do GitHub (`BRLauncher/BRLauncher`), normalização de URLs de repo/release, release com `BRLauncher.exe` avulso e com `.zip` + `SHA256SUMS.txt`, `ParseFirstSha`, SHA-256 e validação de zip offline |
 | `inicio` | Layout do botão Jogar (186×60), Atualizar/Carregar shaders (138×28), Parar (332) e abertura/fechamento dos menus |
-| `camera` | `first_person=off` no `settings.ini`, Kerosene `menu_key=F4`/`first_person_key=F12`/veículos e Menyoo `detached_cam_hotkey=NONE` |
+| `camera` | `first_person=off` no `settings.ini`, Kerosene `menu_key=F4`/`first_person_key=F12`/veículos, Menyoo `detached_cam_hotkey=NONE` e ReShade `[INPUT] KeyOverlay=36,0,0,0` (HOME) em todos os `ReShade.ini` encontrados |
+| `telemetria` | Gráficos preenchidos com prévia `--selftest` (`PerfFpsChart`, `HomeFpsSpark`), indicadores atual/média/mínimo/máximo/frame time e índices dos 6 perfis (`ProfileMetrics`: Máximo com maior qualidade, Desempenho = 1,00×, Hardcore mais rápido) |
 | `overlay` | Runtime com marca própria, binário contendo `BR LAUNCHER`, especificação de tema com `accent` do tema atual |
 | `links` | Botões do site (`br-launcher-boost.base44.app`) e do LivePix (`livepix.gg/brlauncher`) visíveis abaixo do menu e acima do cartão de sistema |
 | `juncao` | Build + `early_xmas` montados (exe, `.pad`, `.rpf`), idênticos vs. copiados |
@@ -71,6 +72,7 @@ código `0`.
 | --- | --- |
 | Aplicar perfil de gráficos | Backup do `settings.ini` em `Backups/` |
 | Tweaks de câmera/Kerosene/Menyoo | Backup antes de reescrever o `.ini` |
+| Tweaks de ReShade (HOME) | Backup do `ReShade.ini` em `Backups/ReShade-<pasta>-<datahora>.ini` antes de gravar `[INPUT] KeyOverlay` |
 | Junção build + `early_xmas` | Backup dos arquivos substituídos em `Backups/Jogo_<datahora>/`, escrita por `.brlauncher.tmp` e conferência SHA-256 no destino |
 | Atualizar launcher | Backup do `.exe` em `Backups/Atualizacao-<antiga>-para-<nova>-<datahora>/` |
 | Atualizar runtime | Backup em `Backups/Runtime-...`, validação SHA-256 do zip/arquivos, aplicação só com o jogo fechado |
@@ -81,9 +83,10 @@ código `0`.
 
 - **Runtimes oficiais**: HTTPS para NuGet, GitHub NVIDIA/AMD/Intel/libsdl;
   conferência SHA-256 por arquivo e assinatura Authenticode quando disponível.
-- **Launcher/runtime**: HTTPS; manifesto ou release com SHA-256 e tamanho;
-  extração em staging; nunca sobrescreve `Dados/`, `Perfis/`, `Backups/`,
-  `Runtime/` (mods/settings) e `Atualizacoes/`.
+- **Launcher/runtime**: HTTPS; release do GitHub oficial
+  (`BRLauncher/BRLauncher`) ou manifesto com SHA-256 e tamanho; extração em
+  staging; nunca sobrescreve `Dados/`, `Perfis/`, `Backups/`, `Runtime/`
+  (mods/settings), `Atualizacoes/` e `Volante/`.
 - **Mods do GitHub**: somente `github.com`; limite de 250 MB por download e
   600 MB descompactado; máximo de 4000 entradas; bloqueio de extensões
   executáveis (`.exe`, `.bat`, `.cmd`, `.ps1`, `.msi`, `.scr`, `.com`, `.reg`,
@@ -130,10 +133,13 @@ código `0`.
 4. Rodar `BRLauncher.exe --selftest` e confirmar todas as linhas `OK` e exit 0.
 5. Conferir ausência de caminhos pessoais em textos/logs publicados.
 6. Gerar SHA-256 do `BRLauncher.exe` (`Get-FileHash ... -Algorithm SHA256`).
-7. Publicar GitHub Release com tag `vX.Y.Z`, anexar `BRLauncher.exe` e descrever
-   novidades, hash e observações legais.
-8. Opcional: zip `BRLauncher-X.Y.Z-win-x64.zip` para o auto-update do launcher
-   (com `BRLauncher.exe` na raiz) e `manifest.json` em `Atualizacoes/`.
+7. Publicar GitHub Release no repositório `BRLauncher/BRLauncher` com tag
+   `vX.Y.Z`, anexar `BRLauncher.exe` e descrever novidades, hash e observações
+   legais. O launcher lê essa release sozinho (`releases/latest`); o SHA-256
+   pode vir do `digest` da release ou de um asset `SHA256SUMS.txt`/`*.sha256`.
+8. Opcional: anexar também `BRLauncher-X.Y.Z-win-x64.zip` (com `BRLauncher.exe`
+   na raiz) e/ou manter um `manifest.json` local em `Atualizacoes/` como reserva
+   para quando o GitHub estiver indisponível.
 
 ## 8. Diagnóstico de problemas comuns
 
@@ -144,5 +150,7 @@ código `0`.
 | Erro 0x887A0005 / 0xC0000409 / 1455 | Shader heap, pagefile ou GPU errada | PC Setup → aplicar correções sugeridas (pagefile/HAGS/perfil NVIDIA/GPU) |
 | FPS baixo ou stutter | Perfil agressivo, overlays externos, shaders frios | ESCANEAR PC, rodar PC Setup, fechar overlays, preparar shaders |
 | F9 abre câmera do Menyoo | Config antiga do Menyoo com F9 | Abrir o launcher (ele ajusta todos os `menyooConfig.ini` para `NONE` e faz backup) |
+| ReShade não abre com HOME | `ReShade.ini` com chave antiga ou sem `[INPUT]` | Abrir o launcher (grava `[INPUT] KeyOverlay=36,0,0,0` com backup em `Backups/ReShade-*`) |
+| Atualização do launcher não aparece | Release sem `BRLauncher.exe`/zip, SHA-256 ausente ou GitHub fora do ar | Publicar release no `BRLauncher/BRLauncher` com asset e `digest`/`SHA256SUMS.txt`; log em `Dados/Updates/update.log` |
 | Atualização do runtime não instala | Jogo aberto ou runtime com marca própria | Fechar o jogo; runtime com marca é protegido por design |
 | Logs úteis | — | Página Logs (`launcher.log`), `Dados/selftest.log`, `Dados/Updates/update.log`, `Dados/mod-library.log` |

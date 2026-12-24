@@ -5,12 +5,22 @@ O BRLauncher verifica atualizacoes ao abrir e a cada 6 horas (Configuracoes >
 Atualizacoes automaticas). Ele cuida de duas coisas:
 
 1) BRLAUNCHER (o proprio launcher)
-   - Fonte: manifesto JSON em Atualizacoes\manifest.json (ao lado do
-     BRLauncher.exe), ou uma URL http/https, ou a API de releases do GitHub/Gitea
-     (ex.: https://api.github.com/repos/DONO/REPO/releases/latest).
-   - O campo "URL do manifesto" na pagina Configuracoes (ou a variavel de
-     ambiente BRLAUNCHER_UPDATE_FEED) tem prioridade sobre o arquivo local.
-   - Manifesto (formato simples):
+   - Fonte padrao: a ultima release do repositorio oficial no GitHub,
+     https://github.com/BRLauncher/BRLauncher
+     (API: https://api.github.com/repos/BRLauncher/BRLauncher/releases/latest).
+     Com o campo de atualizacao vazio, e essa a fonte usada.
+   - Prioridade: variavel de ambiente BRLAUNCHER_UPDATE_FEED > campo
+     "Atualizacoes" da pagina Configuracoes > GitHub oficial.
+   - O campo aceita: vazio (GitHub oficial), o endereco do repositorio
+     (https://github.com/DONO/REPO, com ou sem /releases ou /releases/latest),
+     a API de releases, uma URL de manifesto http/https ou um arquivo .json.
+   - Assets aceitos na release: BRLauncher.exe avulso (formato das releases
+     publicadas) ou um pacote BRLauncher*.zip com BRLauncher.exe na raiz.
+   - SHA-256: campo "digest" do asset na release ou um asset
+     SHA256SUMS.txt / *.sha256 / *.sha256.txt da mesma release.
+   - Reserva: se o GitHub nao responder (offline/limite de taxa) e existir
+     Atualizacoes\manifest.json ao lado do BRLauncher.exe, ele e usado como
+     alternativa. Formato simples:
        {
          "version": "1.2.1",
          "url": "BRLauncher-1.2.1-win-x64.zip",
@@ -19,16 +29,13 @@ Atualizacoes automaticas). Ele cuida de duas coisas:
          "notes": "Notas da versao"
        }
      "url" pode ser relativa ao manifesto ou absoluta (http/https/caminho local).
-   - Formato de release (api .../releases/latest): usa "tag_name" como versao,
-     o asset "BRLauncher*.zip", e o SHA-256 do campo "digest" do asset ou de um
-     asset "SHA256SUMS.txt"/"*.sha256" da mesma release.
-   - Pacote: um .zip com BRLauncher.exe na raiz (LEIA-ME.txt e outros arquivos
-     do launcher tambem podem ir na raiz).
-   - Fluxo: baixa -> confere SHA-256 (e tamanho, se informado) -> extrai em
-     Dados\Updates\staging-launcher-<versao> -> faz backup do exe atual em
-     Backups\Atualizacao-<antiga>-para-<nova>-<datahora> -> troca o exe depois
-     que o BRLauncher fecha -> reabre o BRLauncher. Nunca sobrescreve Dados\,
-     Perfis\, Backups\, Runtime\, Atualizacoes\ nem Volante\.
+   - Fluxo: baixa -> confere SHA-256 (e tamanho, se informado) -> se for zip,
+     extrai em Dados\Updates\staging-launcher-<versao> e confere BRLauncher.exe
+     (se for exe avulso, guarda como staging-launcher-<versao>\BRLauncher.exe)
+     -> faz backup do exe atual em Backups\Atualizacao-<antiga>-para-<nova>-<datahora>
+     -> troca o exe depois que o BRLauncher fecha -> reabre o BRLauncher.
+     Nunca sobrescreve Dados\, Perfis\, Backups\, Runtime\, Atualizacoes\ nem
+     Volante\.
    - O log fica em Dados\Updates\update.log.
 
 2) RUNTIME DO BRLAUNCHER / JOGO
@@ -60,12 +67,16 @@ Atualizacoes automaticas). Ele cuida de duas coisas:
      aplicada assim que o jogo fechar.
 
 VARIAVEIS DE AMBIENTE
-- BRLAUNCHER_UPDATE_FEED: URL/caminho do manifesto do BRLauncher (vence a config).
+- BRLAUNCHER_UPDATE_FEED: fonte de atualizacao do BRLauncher (vence a config).
+  Vazio = GitHub oficial (BRLauncher/BRLauncher).
 
 DICAS
-- Para publicar uma nova versao: gere o zip com o novo BRLauncher.exe, calcule
-  o SHA-256 (Get-FileHash arquivo.zip -Algorithm SHA256), publique o zip e o
-  manifesto JSON, e suba a versao no csproj (<Version>).
+- Para publicar uma nova versao: suba a versao no csproj (<Version>), rode o
+  build/publish, crie a release no GitHub em BRLauncher/BRLauncher com a tag
+  vX.Y.Z e anexe BRLauncher.exe (o proprio digest SHA-256 da release ja e
+  conferido) e, se quiser, BRLauncher-X.Y.Z-win-x64.zip com BRLauncher.exe na
+  raiz. Opcionalmente anexe SHA256SUMS.txt ou mantenha Atualizacoes\manifest.json
+  como reserva local.
 - "Verificar agora" apenas consulta e mostra o resultado; "Baixar e instalar
   BRLauncher" baixa, confere, aplica e reabre; "Atualizar runtime BRLauncher" faz
   o mesmo para o runtime.

@@ -38,6 +38,9 @@ public partial class MainWindow : Window
     private bool _runtimesVerified;
     private bool _modsLibraryBusy;
     private readonly bool _isSelfTest = Environment.GetCommandLineArgs().Contains("--selftest");
+    private readonly List<double> _fpsSamples = new();
+    private const int FpsHistoryCapacity = 60;
+    private bool _telemetryPreview;
     private readonly Dictionary<string, CheckBox> _runtimeChecks = new();
     // atualizações automáticas (BRLauncher + runtime do jogo)
     private bool _uiReady;
@@ -114,6 +117,7 @@ public partial class MainWindow : Window
         ShowLastScan();
         RefreshStats();
         RefreshLogs();
+        RefreshProfileChart();
         try { RuntimesService.EnsureFiles(); } catch { }
         LoadAdvancedIntoUi();
         _ = RefreshSetupAsync();
@@ -162,6 +166,7 @@ public partial class MainWindow : Window
         try { Directory.CreateDirectory(dir); } catch { }
         log.AppendLine($"BRLauncher selftest {DateTime.Now:u}");
         await Task.Delay(1500);
+        PrepareTelemetryPreview();
         var names = new[] { "Início", "Gráficos", "PC Setup", "Runtimes", "Mods", "Avançado", "Logs", "Configurações", "Volante", "Temas", "Tarefas" };
         void Shot(string fileName)
         {
@@ -224,6 +229,19 @@ public partial class MainWindow : Window
             log.AppendLine($"atualizacoes: {(uok ? "OK" : "FALHA")} ({udetail})");
         }
         catch (Exception ex) { log.AppendLine("atualizacoes: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
+            var (pmOk, pmDetail) = ProfileMetrics.SelfTest();
+            var chartSamples = PerfFpsChart?.Values?.Count ?? 0;
+            var chartProfiles = PerfProfileChart?.Metrics?.Count ?? 0;
+            var chartsOk = chartSamples > 0 && chartProfiles == SettingsService.Profiles.Length &&
+                           HomeFpsSpark?.Values?.Count == chartSamples &&
+                           PerfFpsNow.Text != "—" && PerfFpsAvg.Text != "—" && PerfFpsMin.Text != "—" &&
+                           PerfFpsMax.Text != "—" && PerfFpsMs.Text != "—";
+            var ok = pmOk && chartsOk;
+            log.AppendLine($"telemetria: {(ok ? "OK" : "FALHA")} (gráfico FPS={chartSamples} amostras de prévia · atual {PerfFpsNow.Text} · média {PerfFpsAvg.Text} · mín {PerfFpsMin.Text} · máx {PerfFpsMax.Text} · frame {PerfFpsMs.Text}; gráfico de perfis={chartProfiles}; {pmDetail})");
+        }
+        catch (Exception ex) { log.AppendLine("telemetria: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try
         {
             var layoutOk = Math.Abs(PlayButton.ActualWidth - 186) < 2 && Math.Abs(HomeUpdateButton.ActualWidth - 138) < 2 &&
@@ -962,6 +980,7 @@ public partial class MainWindow : Window
         {
             HeroWarn.Visibility = Visibility.Collapsed;
         }
+        RefreshProfileChart();
     }
 
     private static string UpscalerName(string upscaler) => upscaler.ToLowerInvariant() switch
@@ -1167,12 +1186,151 @@ public partial class MainWindow : Window
             UpdateFeedBox.Text = _cfg.UpdateFeed;
             AutoCheckUpdatesSwitch.IsChecked = _cfg.AutoCheckUpdates;
             AutoRuntimeUpdatesSwitch.IsChecked = _cfg.AutoInstallRuntimeUpdates;
-            AutoLauncherUpdatesSwitch.IsChecked = _cfg.AutoInstallLauncherUpdates;
+            if (AutoLauncherUpdatesSwitch != null) AutoLauncherUpdatesSwitch.IsChecked = _cfg.AutoInstallLauncherUpdates;
             RefreshVersionLabels();
             UpdateResolutionLabels();
             UpdateUpdateButtonsState();
+            RefreshProfileChart();
         }
         finally { _loadingConfigUi = false; }
+    }
+
+    // ============================================================
+    //  Gráficos de telemetria (FPS ao vivo + qualidade × FPS)
+    // ============================================================
+    private void OpenFpsCharts_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (_pages != null && _pages.Length > 2) NavigateTo(2);
+    }
+
+    /// <summary>Atualiza o gráfico de perfis com o perfil ativo vindo da configuração.</summary>
+    private void RefreshProfileChart()
+    {
+        if (PerfProfileChart == null) return;
+        var metrics = ProfileMetrics.Build(_cfg.LastProfile);
+        PerfProfileChart.Metrics = metrics;
+        var active = metrics.FirstOrDefault(m => m.Active);
+        if (PerfFpsQuality != null)
+            PerfFpsQuality.Text = active == null
+                ? "Perfil ativo não identificado — escolha um perfil rápido no Início."
+                : $"Perfil ativo: {active.Tag} · qualidade {active.Quality:0}/100 · FPS relativo {active.FpsFactor:0.00}× (estimativa)";
+        if (PerfProfileStatus != null)
+            PerfProfileStatus.Text = active == null
+                ? "Nenhum perfil ativo identificado — escolha um perfil rápido no Início."
+                : $"Perfil ativo: {active.Tag} · qualidade {active.Quality:0}/100 · FPS relativo {active.FpsFactor:0.00}× — use os perfis no Início para trocar e comparar.";
+    }
+
+    /// <summary>
+    /// Alimenta o gráfico de FPS ao vivo e os indicadores (atual, média, mínimo, máximo, frame time).
+    /// A janela guarda as últimas 60 amostras (1 por segundo) do log do runtime.
+    /// </summary>
+    private void UpdateFpsTelemetry(bool running, LogReader.LiveInfo live)
+    {
+        if (!running)
+        {
+            if (_telemetryPreview) return;
+            FpsValue.Text = "—";
+            FpsSub.Text = "";
+            _fpsSamples.Clear();
+            ResetPerfFpsStats();
+            if (PerfFpsChart != null)
+            {
+                PerfFpsChart.EmptyText = "Sem jogo em execução — inicie o jogo para gravar o FPS ao vivo";
+                if (PerfFpsChart.Values is not { Count: 0 }) PerfFpsChart.Values = Array.Empty<double>();
+            }
+            if (HomeFpsSpark != null && HomeFpsSpark.Values is not { Count: 0 })
+                HomeFpsSpark.Values = Array.Empty<double>();
+            return;
+        }
+
+        _telemetryPreview = false;
+        if (live.Fps > 0)
+        {
+            FpsValue.Text = live.Fps.ToString("0");
+            FpsSub.Text = string.IsNullOrEmpty(_dlssText)
+                ? $"{live.Ms:0.0} ms"
+                : $"{live.Ms:0.0} ms · {_dlssText}";
+            _fpsSamples.Add(live.Fps);
+            if (_fpsSamples.Count > FpsHistoryCapacity) _fpsSamples.RemoveAt(0);
+            var snapshot = _fpsSamples.ToArray();
+            if (PerfFpsChart != null)
+            {
+                PerfFpsChart.EmptyText = "";
+                PerfFpsChart.Values = snapshot;
+            }
+            if (HomeFpsSpark != null) HomeFpsSpark.Values = snapshot;
+            UpdatePerfFpsStats(snapshot, live.Ms, preview: false);
+        }
+        else
+        {
+            FpsValue.Text = "…";
+            FpsSub.Text = "aguardando o jogo";
+            ResetPerfFpsStats();
+            if (PerfFpsChart != null)
+            {
+                PerfFpsChart.EmptyText = "Aguardando leitura de FPS no log do runtime…";
+                if (PerfFpsChart.Values is not { Count: 0 }) PerfFpsChart.Values = Array.Empty<double>();
+            }
+            if (HomeFpsSpark != null && HomeFpsSpark.Values is not { Count: 0 })
+                HomeFpsSpark.Values = Array.Empty<double>();
+        }
+    }
+
+    private void ResetPerfFpsStats()
+    {
+        if (PerfFpsNow == null) return;
+        PerfFpsNow.Text = "—";
+        PerfFpsSub.Text = "sem jogo";
+        PerfFpsAvg.Text = "—";
+        PerfFpsMin.Text = "—";
+        PerfFpsMax.Text = "—";
+        PerfFpsMs.Text = "—";
+    }
+
+    private void UpdatePerfFpsStats(IReadOnlyList<double> samples, double ms, bool preview)
+    {
+        if (PerfFpsNow == null || samples.Count == 0) return;
+        double sum = 0, min = double.MaxValue, max = 0;
+        for (int i = 0; i < samples.Count; i++)
+        {
+            var v = samples[i];
+            sum += v;
+            if (v < min) min = v;
+            if (v > max) max = v;
+        }
+        var avg = sum / samples.Count;
+        var current = samples[^1];
+        PerfFpsNow.Text = current.ToString("0");
+        PerfFpsSub.Text = preview ? "prévia --selftest" : (ms > 0 ? $"{ms:0.0} ms/frame" : "ao vivo");
+        PerfFpsAvg.Text = avg.ToString("0");
+        PerfFpsMin.Text = min.ToString("0");
+        PerfFpsMax.Text = max.ToString("0");
+        var frameMs = ms > 0 ? ms : 1000.0 / Math.Max(1, avg);
+        PerfFpsMs.Text = $"{frameMs:0.0} ms";
+    }
+
+    /// <summary>Só no --selftest: preenche os gráficos com uma curva de exemplo para validar o desenho.</summary>
+    private void PrepareTelemetryPreview()
+    {
+        if (!_isSelfTest || GameRunner.IsRunning) return;
+        var demo = new double[FpsHistoryCapacity];
+        for (int i = 0; i < demo.Length; i++)
+        {
+            var t = i / (double)(demo.Length - 1);
+            demo[i] = 86 + 12 * Math.Sin(t * Math.PI * 2.3) + 3.5 * Math.Sin(t * Math.PI * 11.0);
+        }
+        _telemetryPreview = true;
+        var current = demo[^1];
+        var ms = 1000.0 / current;
+        FpsValue.Text = current.ToString("0");
+        FpsSub.Text = "prévia --selftest";
+        UpdatePerfFpsStats(demo, ms, preview: true);
+        if (PerfFpsChart != null)
+        {
+            PerfFpsChart.EmptyText = "";
+            PerfFpsChart.Values = demo;
+        }
+        if (HomeFpsSpark != null) HomeFpsSpark.Values = demo;
     }
 
     // ============================================================
@@ -1961,7 +2119,7 @@ public partial class MainWindow : Window
         if (_updateCheckRunning || _updatesBusy) return false;
         _updateCheckRunning = true;
         var task = TaskCenter.Begin(manual ? "Verificar atualizações" : "Verificar atualizações (automático)", "UPDATE");
-        task.Report(5, "Consultando manifesto do BRLauncher e release do runtime...");
+        task.Report(5, "Consultando release do BRLauncher no GitHub e release do runtime...");
         if (manual) UpdateStatus.Text = "Verificando atualizações do BRLauncher e do runtime BRLauncher...";
         HomeStatus.Text = "Verificando atualizações...";
         HomeStatus.Foreground = ScanProgressBrush;
@@ -2006,7 +2164,7 @@ public partial class MainWindow : Window
             if (linfo != null)
                 lines.Add($"BRLauncher: nova versão {linfo.Version} disponível (atual {linfo.CurrentVersion}).");
             else if (lnotconfigured)
-                lines.Add($"BRLauncher {UpdateService.AppVersion}: sem fonte de atualização configurada (coloque Atualizacoes\\manifest.json ao lado do exe ou informe a URL acima).");
+                lines.Add($"BRLauncher {UpdateService.AppVersion}: sem fonte de atualização configurada (deixe o campo vazio para usar github.com/BRLauncher/BRLauncher ou informe uma URL/manifesto).");
             else if (!string.IsNullOrWhiteSpace(lerr))
                 lines.Add("BRLauncher: " + lerr);
             else
@@ -2290,24 +2448,7 @@ private async Task PrepareLauncherUpdateAsync()
         // ---------- FPS / log ----------
         var live = LogReader.Parse(LogReader.Tail(200));
         if (live.DlssRender != null) _dlssText = $"{live.DlssRender} → {live.DlssOutput}";
-
-        if (!running)
-        {
-            FpsValue.Text = "—";
-            FpsSub.Text = "";
-        }
-        else if (live.Fps > 0)
-        {
-            FpsValue.Text = live.Fps.ToString("0");
-            FpsSub.Text = string.IsNullOrEmpty(_dlssText)
-                ? $"{live.Ms:0.0} ms"
-                : $"{live.Ms:0.0} ms · {_dlssText}";
-        }
-        else
-        {
-            FpsValue.Text = "…";
-            FpsSub.Text = "aguardando o jogo";
-        }
+        UpdateFpsTelemetry(running, live);
 
         PerfAlert.Text = string.IsNullOrWhiteSpace(live.Alert)
             ? ""

@@ -299,6 +299,14 @@ public static class SettingsService
                + ini.ToText() + Environment.NewLine;
     }
 
+    /// <summary>Configurações efetivas de um perfil (usadas pelos gráficos de qualidade × FPS).</summary>
+    public static GameSettings SettingsForProfile(string profile)
+    {
+        var s = new GameSettings();
+        ApplyToSettings(s, profile);
+        return s;
+    }
+
     private static void ApplyToSettings(GameSettings s, string profile)
     {
         // Chaves que não são "qualidade" e sim opções de imagem/geração: cada perfil define o seu.

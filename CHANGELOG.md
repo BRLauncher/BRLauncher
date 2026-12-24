@@ -3,6 +3,56 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 o projeto segue versionamento semântico (`MAJOR.MINOR.PATCH`).
 
+## [1.10.0] — 2026-12-23
+
+### Adicionado
+- **Gráficos de telemetria nas cores do launcher**:
+  - `Controls\TelemetryChart.cs` — gráfico de linha/área desenhado em WPF
+    (`FrameworkElement` + `DrawingContext`, sem bibliotecas externas) com grade,
+    escala automática, preenchimento em gradiente, brilho, ponto final e linha
+    de meta tracejada;
+  - página **Início**: o cartão **FPS AGORA** ganhou um *sparkline* ao vivo
+    (`HomeFpsSpark`) e, ao clicar, abre a página de telemetria;
+  - página **PC Setup**: cartão **FPS EM TEMPO REAL** (FPS atual, média, mínimo,
+    máximo, frame time e gráfico de 60 s com meta de 60 FPS) alimentado pelo log
+    do runtime a cada segundo;
+  - página **PC Setup**: cartão **QUALIDADE × FPS POR PERFIL**
+    (`Controls\ProfileQualityChart.cs` + `Services\ProfileMetrics.cs`) com
+    barras agrupadas dos 6 perfis — qualidade (índice 0–100 na cor do perfil) e
+    FPS relativo (Desempenho = 1,00×, em ciano) — e destaque do perfil ativo.
+    O índice é uma estimativa comparativa (resolução interna/NR + presets de
+    efeitos), não um FPS medido.
+- **Atualização automática pelo repositório oficial no GitHub**: o feed padrão
+  do BRLauncher passa a ser
+  `https://api.github.com/repos/BRLauncher/BRLauncher/releases/latest`
+  (`UpdateService.LauncherRepo` / `LauncherApiLatest`). Aceita o asset
+  `BRLauncher.exe` avulso (formato das releases publicadas) ou um pacote
+  `BRLauncher*.zip`, com SHA-256 vindo do `digest` da release ou de um asset
+  `SHA256SUMS.txt`/`*.sha256`. `NormalizeGitHubRepoFeed` aceita também o
+  endereço do repositório (`github.com/DONO/REPO`, `/releases`,
+  `/releases/latest`, `/releases/tag/vX.Y.Z`). O `manifest.json` local em
+  `Atualizacoes\` continua como reserva quando o GitHub falha.
+- **ReShade com tecla HOME automática**: `RuntimeTweaksService` grava
+  `[INPUT] KeyOverlay=36,0,0,0` (VK_HOME no formato do ReShade 6.x
+  `tecla,ctrl,shift,alt`) e remove a chave legada `[OVERLAY] KeyOverlay` em
+  todos os `ReShade.ini` usados pelo launcher/jogo (runtime, `bin\`,
+  `%LOCALAPPDATA%\BRLauncherRuntime`, pasta do launcher, build e `early_xmas`),
+  com backup em `Backups\ReShade-<pasta>-<datahora>.ini`.
+- Pasta `Assets\Referencias\` para as imagens de referência visual que não são
+  compiladas no executável (antes misturadas com os recursos da interface).
+
+### Qualidade
+- `--selftest` ganhou `telemetria: OK (...)`: confere os gráficos preenchidos
+  com uma prévia demonstrativa (`--selftest`), os indicadores de FPS e os
+  índices dos 6 perfis (Máximo com maior qualidade, Desempenho = 1,00×,
+  Hardcore com FPS relativo maior que Desempenho, perfil ativo destacado).
+- `camera: OK` agora valida `[INPUT] KeyOverlay=36,0,0,0` (HOME) em todos os
+  `ReShade.ini` encontrados e informa quantos arquivos foram conferidos.
+- `atualizacoes: OK` valida o feed padrão do GitHub (`BRLauncher/BRLauncher`),
+  a normalização de URLs de repositório/release, release com `BRLauncher.exe`
+  avulso e com `.zip` + `SHA256SUMS.txt`, e `ParseFirstSha`.
+- `.gitignore` ignora `publish/`, `selftest_*.png` e `selftest.log`.
+
 ## [1.9.0] — 2026-12-23
 
 ### Adicionado

@@ -10,7 +10,9 @@ COMO USAR
   3. Clique em JOGAR: abre a seleção — JOGAR AGORA (inicia direto) ou
      CARREGAR SHADERS E JOGAR nos modos Rápido, Balanceado ou Completo
   4. Ao lado do JOGAR: ATUALIZAR verifica/instala atualizações do BRLauncher
-     e do runtime do BRLauncher; CARREGAR SHADERS prepara os shaders sem abrir o jogo
+     (que também se atualiza sozinho pela release oficial do GitHub
+     github.com/BRLauncher/BRLauncher) e do runtime do BRLauncher;
+     CARREGAR SHADERS prepara os shaders sem abrir o jogo
   5. Configurações → Pasta do jogo (build) e Pasta do executável (early_xmas):
      use o botão "Procurar pasta…" para apontar cada pasta (a build baixada
      pode ser a pasta raiz; o BRLauncher resolve a build interna), localiza o
@@ -540,7 +542,7 @@ CÂMERA EM 1ª PESSOA E MENU DO KEROSENE (TROCA 3ª ↔ 1ª PESSOA):
   - O ícone do BRLauncher passou a ser a arte neon circular "BR LAUNCHER ·
     GTA VI PORT" (1024×1024). Gerado app.ico multi-resolução (16, 24, 32,
     48, 64, 128 e 256 px), embutido no executável e usado na janela/barra de
-    tarefas. A arte original ficou em Assets\icon-neon-original.jpeg.
+    tarefas. A arte original ficou em Assets\Referencias\icon-neon-original.jpeg.
 
 VERSÃO E VALIDAÇÃO (18/12): versão 1.3.0; build Release 0 avisos/erros;
 publish em Desktop\BRLauncher (BRLauncher.exe 10.265.779 bytes, 1.3.0.0);
@@ -676,3 +678,68 @@ VALIDAÇÃO (18/12 · v1.5.0)
   - Versão 1.5.0; build Release 0 avisos/0 erros; publish em Desktop\BRLauncher
     (BRLauncher.exe 10.346.675 bytes, 1.5.0.0); captura selftest_4.png (página
     Mods com o cartão da biblioteca) conferida.
+
+
+================================================================
+GRÁFICOS DE FPS/QUALIDADE, ATUALIZAÇÃO PELO GITHUB E RESHADE HOME (v1.10.0)
+================================================================
+
+GRÁFICOS NAS CORES DO LAUNCHER
+  - Início: o cartão FPS AGORA ganhou um sparkline (histórico dos últimos 60 s);
+    clicar no cartão abre a página PC Setup (telemetria).
+  - PC Setup → FPS EM TEMPO REAL: FPS atual, média, mínimo, máximo, frame time
+    e gráfico de linha/área dos últimos 60 s (lido do log do runtime a cada
+    segundo), com meta tracejada de 60 FPS e escala automática.
+  - PC Setup → QUALIDADE × FPS POR PERFIL: barras agrupadas dos 6 perfis rápidos.
+    A barra colorida (cor do perfil) é o índice de qualidade 0–100; a barra
+    ciano é o FPS relativo com Desempenho = 1,00×. O perfil ativo fica
+    destacado com contorno rosa e selo ATIVO.
+   Importante: são estimativas comparativas (resolução interna/NR, presets de
+    efeitos e custo do Neural Rendering), não FPS medido no jogo. O FPS real é
+    o do gráfico ao vivo.
+  - Desenhados em WPF puro (Controls\TelemetryChart.cs e
+    Controls\ProfileQualityChart.cs), sem bibliotecas externas, usando a paleta
+    do launcher (fundo #05030F, rosa #FF2E9A, ciano #00E5FF, roxo #8A5CFF,
+    laranja #FF8A3D, verde #3BE08F, amarelo #FFD166).
+  - No --selftest os gráficos recebem uma curva de demonstração (marcada como
+    "prévia --selftest") e a linha "telemetria: OK" valida indicadores, amostras
+    e os índices dos 6 perfis.
+
+ATUALIZAÇÃO AUTOMÁTICA PELO GITHUB (repositório BRLauncher/BRLauncher)
+  - Com o campo de atualização vazio (padrão), o BRLauncher consulta a última
+    release de https://github.com/BRLauncher/BRLauncher
+    (api.github.com/repos/BRLauncher/BRLauncher/releases/latest).
+  - Aceita o asset BRLauncher.exe avulso ou BRLauncher*.zip (BRLauncher.exe na
+    raiz). O SHA-256 vem do digest da release ou de SHA256SUMS.txt/*.sha256.
+  - O campo em Configurações aceita vazio (GitHub oficial), URL do repositório
+    (github.com/DONO/REPO, com ou sem /releases), API de releases, URL de
+    manifesto ou arquivo .json. A variável BRLAUNCHER_UPDATE_FEED tem prioridade.
+  - Se o GitHub não responder, Atualizacoes\manifest.json (se existir) é usado
+    como reserva.
+  - Fluxo: baixa para Dados\Updates, confere SHA-256/tamanho, prepara
+    staging-launcher-<versão>, faz backup em Backups\Atualizacao-... e troca o
+    BRLauncher.exe com o launcher fechado, reabrindo em seguida. Nunca toca em
+    Dados\, Perfis\, Backups\, Runtime\, Atualizacoes\ nem Volante\.
+  - Verificação ao abrir (após ~3,5 s) e a cada 6 h; log em
+    Dados\Updates\update.log.
+
+RESHADE COM TECLA HOME
+  - O BRLauncher garante [INPUT] KeyOverlay=36,0,0,0 (VK_HOME = 36 no formato
+    tecla,ctrl,shift,alt do ReShade 6.x) e remove a chave antiga [OVERLAY]
+    KeyOverlay em todos os ReShade.ini usados pelo launcher/jogo: runtime
+    (Runtime\BRLauncher e bin\), %LOCALAPPDATA%\BRLauncherRuntime, pasta do
+    BRLauncher, build do jogo (GameDir, build resolvida e bin\) e early_xmas.
+  - Antes de alterar, guarda backup em Backups\ReShade-<pasta>-<datahora>.ini.
+  - A linha "camera: OK" do --selftest confere o valor e informa quantos
+    arquivos ReShade.ini foram verificados.
+
+ORGANIZAÇÃO DO REPOSITÓRIO
+  - As imagens de referência visual (contatos, referências do GTA VI e do
+    Infernus, banner original e ícone original) saíram de Assets\GtaVI\,
+    Assets\Infernus\ e da raiz e foram para Assets\Referencias\ (não são
+    compiladas no executável). O que a interface usa continua em Assets\GtaVI\ e
+    Assets\sport-steering-wheel.png.
+  - Novos arquivos versionados: Controls\TelemetryChart.cs,
+    Controls\ProfileQualityChart.cs, Services\ProfileMetrics.cs e
+    Assets\Referencias\. O .gitignore passou a ignorar publish/, selftest_*.png
+    e selftest.log.

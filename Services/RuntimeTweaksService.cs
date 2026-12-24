@@ -29,6 +29,8 @@ public static class RuntimeTweaksService
     public const string KeroseneMenuKey = "F4";
     public const string KeroseneFirstPersonKey = "F12";
     public const string MenyooDetachedCamDisabled = "NONE";
+    /// <summary>Tecla HOME no formato do ReShade (tecla,ctrl,shift,alt) — VK_HOME = 0x24 = 36.</summary>
+    public const string ReshadeHomeKey = "36,0,0,0";
 
     private static readonly Regex MenyooDetachedCamLine = new(
         @"^([ \t]*detached_cam_hotkey[ \t]*=[ \t]*)([^\r\n;]*?)([ \t]*;[^\r\n]*)?(?=\r?$)",
@@ -50,6 +52,89 @@ public static class RuntimeTweaksService
         catch (Exception ex) { UpdateService.Log("tweaks Kerosene: " + ex.Message); }
         try { ApplyMenyooSettings(cfg); }
         catch (Exception ex) { UpdateService.Log("tweaks Menyoo: " + ex.Message); }
+        try { ApplyReshadeHomeKey(cfg); }
+        catch (Exception ex) { UpdateService.Log("tweaks ReShade: " + ex.Message); }
+    }
+
+    // ------------------------------------------------------------------
+    //  ReShade: overlay sempre em HOME
+    // ------------------------------------------------------------------
+
+    /// <summary>
+    /// Garante a tecla HOME (VK_HOME = 36, formato tecla,ctrl,shift,alt) no ReShade.ini de todos os
+    /// lugares usados pelo launcher/jogo: Runtime\BRLauncher, %LOCALAPPDATA%\BRLauncherRuntime,
+    /// pasta do BRLauncher, build do jogo e build\bin. O ReShade 6.x lê [INPUT] KeyOverlay; a chave
+    /// antiga em [OVERLAY] é removida. Faz backup em Backups\ antes de alterar qualquer arquivo.
+    /// </summary>
+    private static void ApplyReshadeHomeKey(LauncherConfig cfg)
+    {
+        foreach (var path in EnumerateReshadeInis(cfg))
+        {
+            var ini = IniFile.Load(path);
+            var inputKey = ini.Get("INPUT", "KeyOverlay")?.Trim();
+            var legacyKey = ini.Get("OVERLAY", "KeyOverlay");
+            var inputOk = string.Equals(inputKey, ReshadeHomeKey, StringComparison.OrdinalIgnoreCase);
+            if (inputOk && legacyKey == null) continue;
+
+            BackupReshadeIni(path);
+            if (legacyKey != null) ini.Set("OVERLAY", "KeyOverlay", null);
+            ini.Set("INPUT", "KeyOverlay", ReshadeHomeKey);
+            ini.Save();
+            UpdateService.Log($"tweaks: ReShade.ini em {Path.GetDirectoryName(path)} com [INPUT] KeyOverlay={ReshadeHomeKey} (HOME).");
+        }
+    }
+
+    private static IEnumerable<string> EnumerateReshadeInis(LauncherConfig cfg)
+    {
+        var candidates = new List<string?>();
+        if (!string.IsNullOrWhiteSpace(cfg.RuntimeRoot))
+        {
+            candidates.Add(Path.Combine(cfg.RuntimeRoot, "ReShade.ini"));
+            candidates.Add(Path.Combine(cfg.RuntimeRoot, "bin", "ReShade.ini"));
+        }
+        candidates.Add(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "BRLauncherRuntime", "ReShade.ini"));
+        candidates.Add(Path.Combine(AppPaths.Root, "ReShade.ini"));
+
+        var gameDirs = new List<string>();
+        if (!string.IsNullOrWhiteSpace(cfg.GameDir))
+        {
+            gameDirs.Add(cfg.GameDir);
+            var resolved = GameAssemblyService.ResolveBuildDir(cfg.GameDir);
+            if (!string.IsNullOrWhiteSpace(resolved) && !resolved.Equals(cfg.GameDir, StringComparison.OrdinalIgnoreCase))
+                gameDirs.Add(resolved);
+        }
+        if (!string.IsNullOrWhiteSpace(cfg.ExecPackDir)) gameDirs.Add(cfg.ExecPackDir);
+        foreach (var dir in gameDirs)
+        {
+            candidates.Add(Path.Combine(dir, "ReShade.ini"));
+            candidates.Add(Path.Combine(dir, "bin", "ReShade.ini"));
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var found = new List<string>();
+        foreach (var raw in candidates)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            string full;
+            try { full = Path.GetFullPath(raw); } catch { continue; }
+            if (seen.Add(full) && File.Exists(full)) found.Add(full);
+        }
+        return found;
+    }
+
+    private static void BackupReshadeIni(string path)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.BackupsDir);
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss_fff");
+            var parent = Path.GetFileName(Path.GetDirectoryName(path) ?? "ReShade");
+            var backup = Path.Combine(AppPaths.BackupsDir, $"ReShade-{parent}-{stamp}.ini");
+            for (int n = 2; File.Exists(backup); n++)
+                backup = Path.Combine(AppPaths.BackupsDir, $"ReShade-{parent}-{stamp}_{n}.ini");
+            File.Copy(path, backup, overwrite: false);
+        }
+        catch { /* sem backup ainda assim aplica */ }
     }
 
     private static void ApplyGameSettings(LauncherConfig cfg)
@@ -251,6 +336,19 @@ public static class RuntimeTweaksService
         }
 
         if (issues.Count > 0) return (false, string.Join("; ", issues));
-        return (true, $"runtime first_person=off + LARP_FIRST_PERSON=off · Kerosene menu_key={KeroseneMenuKey}, first_person_key={KeroseneFirstPersonKey}, first_person_vehicles=1 · Menyoo detached_cam_hotkey={MenyooDetachedCamDisabled} (F9 exclusivo da overlay)");
+        var reshadeFiles = EnumerateReshadeInis(cfg).ToList();
+        var reshadeChecked = 0;
+        foreach (var rpath in reshadeFiles)
+        {
+            var key = IniFile.Load(rpath).Get("INPUT", "KeyOverlay")?.Trim();
+            reshadeChecked++;
+            if (!string.Equals(key, ReshadeHomeKey, StringComparison.OrdinalIgnoreCase))
+                issues.Add($"ReShade {Path.GetFileName(Path.GetDirectoryName(rpath))}\\ReShade.ini KeyOverlay={key ?? "?"} (esperado {ReshadeHomeKey} = HOME)");
+        }
+        if (issues.Count > 0) return (false, string.Join("; ", issues));
+        var reshadeDetail = reshadeChecked > 0
+            ? $" · ReShade [INPUT] KeyOverlay={ReshadeHomeKey} (HOME) em {reshadeChecked} arquivo(s)"
+            : " · ReShade.ini não encontrado (nada a ajustar)";
+        return (true, $"runtime first_person=off + LARP_FIRST_PERSON=off · Kerosene menu_key={KeroseneMenuKey}, first_person_key={KeroseneFirstPersonKey}, first_person_vehicles=1 · Menyoo detached_cam_hotkey={MenyooDetachedCamDisabled} (F9 exclusivo da overlay){reshadeDetail}");
     }
 }

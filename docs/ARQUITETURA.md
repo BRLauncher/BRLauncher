@@ -102,8 +102,10 @@ o perfil recomendado; a página **Gráficos** permite sobrescrever as opções.
 | `HardwareScanner` | GPU/VRAM/driver, RAM, CPU/threads, tela, pagefile, HAGS, modelo NR e recomendação de perfil |
 | `PcSetupService` | Verificações do PC Setup, correções com UAC e preparação offline de shaders (`prepare-shaders`/`translate`) |
 | `RuntimesService` | Catálogo de componentes oficiais com SHA-256, verificação e reparo via `get-runtimes.ps1` |
-| `UpdateService` | Manifesto/release do launcher e do runtime, download com SHA-256, extração segura, staging, aplicação e log |
-| `RuntimeTweaksService` | `first_person=off`, Kerosene F4/F12, Menyoo `detached_cam_hotkey=NONE`, backups |
+| `UpdateService` | Release do BRLauncher (GitHub `BRLauncher/BRLauncher` por padrão, ou manifesto/URL) e do runtime; SHA-256, extração segura, staging, aplicação e log |
+| `RuntimeTweaksService` | `first_person=off`, Kerosene F4/F12, Menyoo `detached_cam_hotkey=NONE`, ReShade `[INPUT] KeyOverlay=36,0,0,0` (HOME), backups |
+| `ProfileMetrics` | Índices estimados de qualidade (0–100) e FPS relativo (Desempenho = 1,00×) dos 6 perfis |
+| `TelemetryChart` / `ProfileQualityChart` (`Controls\`) | Gráficos WPF puros (linha/área de FPS e barras qualidade × FPS) nas cores do launcher |
 | `ModsService` | Lista/ativa/desativa mods, integridade SHA-256 e perfis de mods |
 | `ModsLibraryService` | Importa fontes/prontos, compila com `build.bat`/MSVC e gera `.zip`/manifesto |
 | `GitHubModInstallService*.cs` | Resolve URL GitHub, baixa release/arquivo, valida e instala mods com backup |
@@ -157,8 +159,8 @@ o perfil recomendado; a página **Gráficos** permite sobrescrever as opções.
 - `LARP_NO_MODS` ou `LARP_MODS_DIR`.
 - `LARP_DUALSENSE`, `LARP_DS_SDL`, `LARP_DS_TRIGGERS`, `LARP_DS_HAPTICS`,
   `LARP_DS_TRIGGER_STRENGTH`, `LARP_DS_LIGHTBAR`.
-- `BRLAUNCHER_UPDATE_FEED`: sobrescreve a URL do manifesto de atualização do
-  launcher.
+- `BRLAUNCHER_UPDATE_FEED`: sobrescreve a fonte de atualização do launcher
+  (vazio = release oficial `github.com/BRLauncher/BRLauncher`).
 
 Argumentos do runtime: `run <game.exe> --execute --console <series-s|series-x>
 --stream-budget <MB> --card-budget <MB> -- <opções do jogo>`; para shaders:
@@ -167,10 +169,16 @@ Argumentos do runtime: `run <game.exe> --execute --console <series-s|series-x>
 ## 7. Atualizações e verificação de integridade
 
 - **Launcher**: `UpdateService.ResolveLauncherFeed` escolhe
-  `BRLAUNCHER_UPDATE_FEED` > `UpdateFeed` > `Atualizacoes\manifest.json`.
-  `CheckLauncherAsync` valida versão/tamanho/SHA-256; `PrepareLauncherUpdateAsync`
-  extrai em staging, confere `BRLauncher.exe` e o aplicador faz backup e troca
-  com o launcher fechado.
+  `BRLAUNCHER_UPDATE_FEED` > `UpdateFeed` > release oficial
+  `github.com/BRLauncher/BRLauncher` (`DefaultLauncherFeed =
+  https://api.github.com/repos/BRLauncher/BRLauncher/releases/latest`).
+  `NormalizeGitHubRepoFeed` converte URLs de repositório/`/releases`/`/releases/tag`
+  em API de releases. `CheckLauncherAsync` lê `BRLauncher.exe` avulso ou
+  `BRLauncher*.zip`, valida versão/tamanho/SHA-256 (`digest` ou
+  `SHA256SUMS.txt`/`*.sha256`) e usa `Atualizacoes\manifest.json` como reserva
+  se o GitHub falhar; `PrepareLauncherUpdateAsync` baixa (zip ou exe), extrai o
+  zip em staging e confere o `BRLauncher.exe`; o aplicador faz backup em
+  `Backups\Atualizacao-...` e troca o exe com o launcher fechado.
 - **Runtime**: `CheckRuntimeAsync` consulta releases oficiais do upstream em
   `git.vodka.build`, depois `git.gtahub.st` e o GitHub; `UpdateRuntimeAsync`
   baixa com SHA-256, extrai com limites, renomeia `BRLauncherGame.exe`, marca
@@ -189,8 +197,12 @@ Argumentos do runtime: `run <game.exe> --execute --console <series-s|series-x>
 - `LogReader.Tail` lê as últimas linhas de `%APPDATA%\BRLauncher\logs\launcher.log`;
   `LogReader.Parse` interpreta linhas `X fps, Y ms/frame`, resoluções DLSS/NR e
   alertas do advisor.
-- `RefreshStats` (timer de 1 s) atualiza `FpsValue`, `FpsSub`, `PerfAlert` e o
-  estado do jogo.
+- `RefreshStats` (timer de 1 s) atualiza `FpsValue`, `FpsSub`, `PerfAlert`, o
+  estado do jogo, o sparkline `HomeFpsSpark` e os indicadores/gráficos de
+  telemetria (`UpdateFpsTelemetry`, janela de 60 amostras em `_fpsSamples`).
+- `RefreshProfileChart` calcula `ProfileMetrics.Build(_cfg.LastProfile)` e
+  alimenta `PerfProfileChart` (e o resumo do perfil ativo); é chamado em
+  `LoadConfigIntoUi`, `RefreshHero` e na inicialização.
 - `ThemeService.GetOverlayThemeSpec` gera a paleta do overlay a partir do tema
   atual; `GameRunner` envia via `LARP_OVERLAY_THEME` junto com posição,
   opacidade e escala.
@@ -198,12 +210,15 @@ Argumentos do runtime: `run <game.exe> --execute --console <series-s|series-x>
 ## 9. Autoteste
 
 `--selftest` (`MainWindow.SelfTestAsync`) percorre as 11 páginas, tira capturas
-e valida: nome/hash do processo do runtime, parser de atualizações, layout dos
-botões e menus do Início, tweaks de câmera/Kerosene/Menyoo, marca/ícone/título/
-cores do overlay, variáveis gráficas do runtime 0.9.x (`LARP_RR_RAW`,
-`LARP_ANISO` em `off`/`2x`/`4x`/`8x`/`16x`, `LARP_ANISO_16`, `LARP_UW_MAP`,
-`LARP_RAIN_FIX`), junção build+`early_xmas` e biblioteca de mods. O resultado é
-gravado em `Dados\selftest.log`; todas as linhas devem terminar em `OK`.
+e valida: nome/hash do processo do runtime, parser de atualizações (feed do
+GitHub `BRLauncher/BRLauncher`, exe avulso e zip + SHA256SUMS), layout dos
+botões e menus do Início, tweaks de câmera/Kerosene/Menyoo e ReShade em HOME,
+marca/ícone/título/cores do overlay, gráficos de telemetria (prévia
+demonstrativa e índices dos 6 perfis), variáveis gráficas do runtime 0.9.x
+(`LARP_RR_RAW`, `LARP_ANISO` em `off`/`2x`/`4x`/`8x`/`16x`, `LARP_ANISO_16`,
+`LARP_UW_MAP`, `LARP_RAIN_FIX`), junção build+`early_xmas` e biblioteca de mods.
+O resultado é gravado em `Dados\selftest.log`; todas as linhas devem terminar
+em `OK`.
 
 ## 10. Dependências e licenças
 

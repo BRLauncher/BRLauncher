@@ -10,9 +10,10 @@ using Gta6Launcher.Models;
 
 namespace Gta6Launcher.Services;
 
-/// <summary>Nova versão do BRLauncher encontrada no manifesto de atualização.</summary>
+/// <summary>Nova versão do BRLauncher encontrada no feed de atualização (GitHub ou manifesto).</summary>
 public sealed record LauncherUpdateInfo(
-    string CurrentVersion, string Version, string DownloadUrl, string Sha256, long Size, string Notes, string Source);
+    string CurrentVersion, string Version, string DownloadUrl, string Sha256, long Size, string Notes, string Source,
+    bool IsZip = true);
 
 /// <summary>Nova versão do runtime do BRLauncher (release do upstream) disponível.</summary>
 public sealed record RuntimeUpdateInfo(
@@ -28,13 +29,19 @@ public sealed record UpdateProgress(string Stage, int Percent, string Message);
 /// <summary>
 /// Atualizações automáticas do BRLauncher e do runtime/jogo.
 ///
-/// BRLauncher: lê um manifesto JSON (URL http/https ou caminho de arquivo; por padrão
-/// Atualizacoes\manifest.json ao lado do executável):
+/// BRLauncher: por padrão consulta a última release do repositório oficial
+/// https://github.com/BRLauncher/BRLauncher pela API do GitHub
+/// (https://api.github.com/repos/BRLauncher/BRLauncher/releases/latest). Aceita o asset
+/// BRLauncher.exe avulso (como nas releases publicadas) ou um pacote BRLauncher*.zip com
+/// BRLauncher.exe na raiz; o SHA-256 vem do campo "digest" do asset ou de um asset
+/// SHA256SUMS.txt / *.sha256 da mesma release. Também aceita, como alternativa explícita,
+/// o manifesto JSON local em Atualizacoes\manifest.json (ou URL/caminho configurado em
+/// BRLAUNCHER_UPDATE_FEED / Configurações → Atualizações):
 ///   { "version": "1.2.1", "url": "BRLauncher-1.2.1-win-x64.zip", "sha256": "…", "size": 123, "notes": "…" }
-/// O pacote é um zip com BRLauncher.exe (e LEIA-ME.txt) na raiz. O download é conferido por
-/// SHA-256, extraído com proteção contra caminhos maliciosos e aplicado por um script que espera
-/// o launcher fechar, faz backup do exe atual em Backups\Atualizacao-…, troca (nunca tocando em
-/// Dados\, Perfis\, Backups\, Runtime\, Atualizacoes\) e reabre o BRLauncher.
+/// O download é conferido por SHA-256, extraído com proteção contra caminhos maliciosos
+/// (quando zip) e aplicado por um script que espera o launcher fechar, faz backup do exe
+/// atual em Backups\Atualizacao-…, troca (nunca tocando em Dados\, Perfis\, Backups\,
+/// Runtime\, Atualizacoes\, Volante\) e reabre o BRLauncher.
 ///
 /// Runtime do BRLauncher: consulta a última release do upstream (GPL-3.0-or-later; créditos no
 /// README.md), baixa o pacote win64 + SHA256SUMS.txt, confere o SHA-256, extrai e aplica só o
@@ -46,6 +53,10 @@ public sealed record UpdateProgress(string Stage, int Percent, string Message);
 public static class UpdateService
 {
     public const string GitHubRepo = "skuza-oss/vodka";
+    /// <summary>Repositório oficial do próprio BRLauncher (fonte padrão das atualizações do launcher).</summary>
+    public const string LauncherRepo = "BRLauncher/BRLauncher";
+    public const string LauncherRepoUrl = "https://github.com/" + LauncherRepo;
+    public const string LauncherApiLatest = "https://api.github.com/repos/" + LauncherRepo + "/releases/latest";
     private const string GitHubApi = "https://api.github.com/repos/skuza-oss/vodka/releases/latest";
     private const string PrimaryApi = "https://git.vodka.build/api/v1/repos/skuza/vodka/releases/latest";
     private const string MirrorApi = "https://git.gtahub.st/api/v1/repos/skuza/vodka/releases/latest";
@@ -101,16 +112,59 @@ public static class UpdateService
 
     public static string LogPath => Path.Combine(UpdatesDir, "update.log");
 
-    /// <summary>Manifesto padrão do BRLauncher: Atualizacoes\manifest.json ao lado do executável.</summary>
-    public static string DefaultLauncherFeed => Path.Combine(InstallDir, "Atualizacoes", "manifest.json");
+    /// <summary>Manifesto local opcional (usado como alternativa quando o GitHub não responde).</summary>
+    public static string LocalLauncherManifest => Path.Combine(InstallDir, "Atualizacoes", "manifest.json");
 
-    /// <summary>URL/caminho do manifesto: variável BRLAUNCHER_UPDATE_FEED &gt; config &gt; Atualizacoes\manifest.json.</summary>
+    /// <summary>Feed padrão do BRLauncher: última release do repositório oficial no GitHub.</summary>
+    public static string DefaultLauncherFeed => LauncherApiLatest;
+
+    /// <summary>URL/caminho do manifesto: variável BRLAUNCHER_UPDATE_FEED &gt; config &gt; release do GitHub (BRLauncher/BRLauncher).</summary>
     public static string ResolveLauncherFeed(LauncherConfig cfg)
     {
         var env = Environment.GetEnvironmentVariable("BRLAUNCHER_UPDATE_FEED");
-        if (!string.IsNullOrWhiteSpace(env)) return AppPaths.ExpandPortableLocation(env.Trim());
-        if (!string.IsNullOrWhiteSpace(cfg.UpdateFeed)) return AppPaths.ExpandPortableLocation(cfg.UpdateFeed.Trim());
+        if (!string.IsNullOrWhiteSpace(env)) return ResolveFeedValue(env);
+        if (!string.IsNullOrWhiteSpace(cfg.UpdateFeed)) return ResolveFeedValue(cfg.UpdateFeed);
         return DefaultLauncherFeed;
+    }
+
+    private static string ResolveFeedValue(string raw)
+    {
+        var text = raw.Trim().Trim('"');
+        var looksLikeGitHub = text.StartsWith("github.com/", StringComparison.OrdinalIgnoreCase) ||
+                              text.StartsWith("www.github.com/", StringComparison.OrdinalIgnoreCase);
+        if (IsHttp(text) || looksLikeGitHub) return NormalizeGitHubRepoFeed(text);
+        return NormalizeGitHubRepoFeed(AppPaths.ExpandPortableLocation(text));
+    }
+
+    /// <summary>
+    /// Aceita o endereço do repositório no GitHub (https://github.com/DONO/REPO, com ou sem
+    /// /releases, /releases/latest ou /releases/tag/vX.Y.Z) e devolve a API da release
+    /// correspondente; mantém API, URLs de asset e caminhos locais.
+    /// </summary>
+    public static string NormalizeGitHubRepoFeed(string location)
+    {
+        var text = (location ?? "").Trim();
+        if (text.Length == 0) return text;
+        var candidate = text.Contains("://", StringComparison.Ordinal) ? text : "https://" + text;
+        if (!Uri.TryCreate(candidate, UriKind.Absolute, out var uri)) return text;
+        if (!uri.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) &&
+            !uri.Host.Equals("www.github.com", StringComparison.OrdinalIgnoreCase)) return text;
+        var segs = uri.AbsolutePath.Trim('/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (segs.Length < 2) return text;
+        var repo = segs[1].TrimEnd('.');
+        if (repo.EndsWith(".git", StringComparison.OrdinalIgnoreCase)) repo = repo[..^4];
+        if (repo.Length == 0) return text;
+        var isRepoRoot = segs.Length == 2;
+        var isReleases = segs.Length == 3 && segs[2].Equals("releases", StringComparison.OrdinalIgnoreCase);
+        var isLatest = segs.Length == 4 && segs[2].Equals("releases", StringComparison.OrdinalIgnoreCase) &&
+                       segs[3].Equals("latest", StringComparison.OrdinalIgnoreCase);
+        var isTag = segs.Length == 5 && segs[2].Equals("releases", StringComparison.OrdinalIgnoreCase) &&
+                    segs[3].Equals("tag", StringComparison.OrdinalIgnoreCase) && segs[4].Length > 0;
+        if (isRepoRoot || isReleases || isLatest)
+            return $"https://api.github.com/repos/{segs[0]}/{repo}/releases/latest";
+        if (isTag)
+            return $"https://api.github.com/repos/{segs[0]}/{repo}/releases/tags/{Uri.UnescapeDataString(segs[4])}";
+        return text;
     }
 
     public static void Log(string message)
@@ -137,57 +191,119 @@ public static class UpdateService
         [JsonPropertyName("published")] public string? Published { get; set; }
     }
 
+    private sealed record ReleaseAsset(string Name, string Url, string? Digest, long Size);
+
+    private sealed record LauncherReleaseChoice(
+        string Version, string AssetName, string DownloadUrl, string? ShaText, long Size, string Notes, bool IsZip,
+        string? SumsUrl, string? SumsName);
+
+    /// <summary>
+    /// Lê uma resposta da API de releases (GitHub/Gitea): usa tag_name como versão, body como notas
+    /// e escolhe o asset BRLauncher*.zip (preferido) ou BRLauncher*.exe (ex.: BRLauncher.exe avulso).
+    /// </summary>
+    private static LauncherReleaseChoice? ReadLauncherRelease(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object) return null;
+        if (!root.TryGetProperty("tag_name", out var tagEl) || tagEl.ValueKind != JsonValueKind.String) return null;
+        if (!root.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array) return null;
+
+        var version = tagEl.GetString() ?? "";
+        var notes = root.TryGetProperty("body", out var body) && body.ValueKind == JsonValueKind.String
+            ? body.GetString() ?? ""
+            : "";
+        ReleaseAsset? zip = null, exe = null, exeExact = null;
+        string? sumsUrl = null, sumsName = null;
+
+        foreach (var a in assets.EnumerateArray())
+        {
+            if (a.ValueKind != JsonValueKind.Object) continue;
+            var name = a.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() ?? "" : "";
+            var dl = a.TryGetProperty("browser_download_url", out var d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(dl)) continue;
+            long size = 0;
+            if (a.TryGetProperty("size", out var s) && s.TryGetInt64(out var sz)) size = sz;
+            var digest = a.TryGetProperty("digest", out var dg) && dg.ValueKind == JsonValueKind.String ? dg.GetString() : null;
+
+            if (name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase) ||
+                name.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase) ||
+                name.EndsWith(".sha256.txt", StringComparison.OrdinalIgnoreCase))
+            {
+                sumsUrl ??= dl;
+                sumsName ??= name;
+            }
+            else if (zip == null && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) &&
+                     name.Contains("BRLauncher", StringComparison.OrdinalIgnoreCase) &&
+                     !name.Contains("source", StringComparison.OrdinalIgnoreCase))
+            {
+                zip = new ReleaseAsset(name, dl, digest, Math.Max(0, size));
+            }
+            else if (name.Equals("BRLauncher.exe", StringComparison.OrdinalIgnoreCase))
+            {
+                exeExact ??= new ReleaseAsset(name, dl, digest, Math.Max(0, size));
+            }
+            else if (exe == null && name.StartsWith("BRLauncher", StringComparison.OrdinalIgnoreCase) &&
+                     name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                exe = new ReleaseAsset(name, dl, digest, Math.Max(0, size));
+            }
+        }
+
+        var chosen = zip ?? exeExact ?? exe;
+        if (chosen == null) return null;
+        return new LauncherReleaseChoice(
+            version, chosen.Name, chosen.Url, chosen.Digest, chosen.Size, notes,
+            chosen.Name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase), sumsUrl, sumsName);
+    }
+
     public static async Task<(LauncherUpdateInfo? Info, string? Error, bool NotConfigured)> CheckLauncherAsync(LauncherConfig cfg, CancellationToken ct = default)
     {
         try
         {
             var feed = ResolveLauncherFeed(cfg);
             if (!IsHttp(feed) && !File.Exists(LocalPath(feed)))
-            {
-                if (feed.Equals(DefaultLauncherFeed, StringComparison.OrdinalIgnoreCase))
-                    return (null, null, true);
                 return (null, "manifesto de atualização não encontrado: " + feed, false);
+
+            string json;
+            try
+            {
+                json = await FetchTextAsync(feed, ct).ConfigureAwait(false);
             }
-            var json = await FetchTextAsync(feed, ct).ConfigureAwait(false);
+            catch (Exception ex) when (ex is not OperationCanceledException &&
+                                       feed.Equals(DefaultLauncherFeed, StringComparison.OrdinalIgnoreCase) &&
+                                       File.Exists(LocalLauncherManifest))
+            {
+                // GitHub indisponível (offline/limite de taxa): usa o manifesto local como reserva.
+                Log($"GitHub indisponível ({ex.Message}); usando manifesto local {LocalLauncherManifest}.");
+                feed = LocalLauncherManifest;
+                json = await FetchTextAsync(feed, ct).ConfigureAwait(false);
+            }
+
             using var doc = JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return (null, "manifesto inválido.", false);
 
             string? versionText, url = null, shaText = null, notes;
             long size = 0;
+            var isZip = true;
 
-            if (root.TryGetProperty("tag_name", out var tagEl) && tagEl.ValueKind == JsonValueKind.String &&
-                root.TryGetProperty("assets", out var assets) && assets.ValueKind == JsonValueKind.Array)
+            if (root.TryGetProperty("tag_name", out _) && root.TryGetProperty("assets", out _))
             {
-                // formato de release do GitHub/Gitea (api .../releases/latest): pega BRLauncher*.zip + digest/SHA256SUMS
-                versionText = tagEl.GetString();
-                notes = root.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "";
-                string? sumsUrl = null, sumsName = null;
-                foreach (var a in assets.EnumerateArray())
+                // formato de release do GitHub/Gitea (api .../releases/latest): asset BRLauncher*.zip ou BRLauncher.exe
+                var rel = ReadLauncherRelease(root);
+                if (rel == null) return (null, "a release do GitHub não tem os assets BRLauncher.exe nem BRLauncher*.zip.", false);
+                versionText = rel.Version;
+                url = rel.DownloadUrl;
+                shaText = rel.ShaText;
+                size = rel.Size;
+                notes = rel.Notes;
+                isZip = rel.IsZip;
+                if (NormalizeSha(shaText) == null && !string.IsNullOrWhiteSpace(rel.SumsUrl))
                 {
-                    var name = a.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
-                    var dl = a.TryGetProperty("browser_download_url", out var d) ? d.GetString() : null;
-                    if (url == null && name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) && name.Contains("BRLauncher", StringComparison.OrdinalIgnoreCase))
-                    {
-                        url = dl;
-                        if (a.TryGetProperty("size", out var s) && s.TryGetInt64(out var sz)) size = sz;
-                        if (a.TryGetProperty("digest", out var dg)) shaText = dg.GetString();
-                    }
-                    else if (name.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase) || name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase))
-                    {
-                        sumsUrl = dl;
-                        sumsName = name;
-                    }
-                }
-                if (string.IsNullOrWhiteSpace(url)) return (null, "a release não tem um pacote BRLauncher*.zip.", false);
-                if (NormalizeSha(shaText) == null && !string.IsNullOrWhiteSpace(sumsUrl))
-                {
-                    var sums = await FetchTextAsync(sumsUrl, ct).ConfigureAwait(false);
-                    var zipName = Path.GetFileName(Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.LocalPath : url);
-                    if (sumsName!.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase))
-                        shaText = sums.Trim().Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
-                    else
-                        shaText = ParseSums(sums, zipName);
+                    var sums = await FetchTextAsync(rel.SumsUrl, ct).ConfigureAwait(false);
+                    var assetName = Path.GetFileName(Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.LocalPath : url);
+                    var sumsIsRaw = rel.SumsName!.EndsWith(".sha256", StringComparison.OrdinalIgnoreCase) ||
+                                    rel.SumsName.EndsWith(".sha256.txt", StringComparison.OrdinalIgnoreCase);
+                    shaText = sumsIsRaw ? ParseFirstSha(sums) : ParseSums(sums, assetName);
                 }
             }
             else
@@ -200,17 +316,18 @@ public static class UpdateService
                 shaText = m.Sha256;
                 size = m.Size;
                 notes = m.Notes ?? "";
+                isZip = !url.EndsWith(".exe", StringComparison.OrdinalIgnoreCase);
             }
 
             var sha = NormalizeSha(shaText);
             if (sha == null) return (null, "o manifesto/release não tem um SHA-256 válido para o pacote.", false);
-            if (!TryParseVersion(versionText, out var latest)) return (null, "versão do manifesto inválida.", false);
+            if (!TryParseVersion(versionText, out var latest)) return (null, "versão do manifesto/release inválida.", false);
             if (!TryParseVersion(AppVersion, out var current) || latest <= current) return (null, null, false);
-            if (string.IsNullOrWhiteSpace(url)) return (null, "o manifesto não informou a URL do pacote.", false);
+            if (string.IsNullOrWhiteSpace(url)) return (null, "o manifesto/release não informou a URL do pacote.", false);
             if (!url.Contains("://", StringComparison.Ordinal)) url = ResolveRelative(feed, url);
             if (!IsHttp(url) && !File.Exists(LocalPath(url))) return (null, "pacote de atualização não encontrado: " + url, false);
             if (notes.Length > 1500) notes = notes[..1500] + "…";
-            return (new LauncherUpdateInfo(AppVersion, versionText!.Trim().TrimStart('v', 'V'), url, sha, Math.Max(0, size), notes, feed), null, false);
+            return (new LauncherUpdateInfo(AppVersion, versionText!.Trim().TrimStart('v', 'V'), url, sha, Math.Max(0, size), notes, feed, isZip), null, false);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -218,14 +335,29 @@ public static class UpdateService
         }
     }
 
-    /// <summary>Baixa, confere o SHA-256 e extrai o pacote do BRLauncher para a pasta de trabalho. Devolve a pasta extraída.</summary>
+    /// <summary>
+    /// Baixa, confere o SHA-256 e prepara o BRLauncher novo na pasta de trabalho. Aceita tanto o
+    /// .zip (BRLauncher.exe na raiz) quanto o BRLauncher.exe avulso das releases do GitHub.
+    /// Devolve a pasta de staging pronta para o aplicador.
+    /// </summary>
     public static async Task<string> PrepareLauncherUpdateAsync(LauncherUpdateInfo info, IProgress<UpdateProgress>? progress = null, CancellationToken ct = default)
     {
         Directory.CreateDirectory(UpdatesDir);
-        var zip = Path.Combine(UpdatesDir, $"BRLauncher-{info.Version}-win-x64.zip");
-        await DownloadVerifiedAsync(info.DownloadUrl, zip, info.Sha256, info.Size, MaxLauncherZipBytes, $"BRLauncher {info.Version}", progress, ct).ConfigureAwait(false);
         var staging = Path.Combine(UpdatesDir, $"staging-launcher-{info.Version}");
-        ExtractZipSafe(zip, staging, MaxLauncherUnpackedBytes, 500, "BRLauncher.exe");
+        if (info.IsZip)
+        {
+            var zip = Path.Combine(UpdatesDir, $"BRLauncher-{info.Version}-win-x64.zip");
+            await DownloadVerifiedAsync(info.DownloadUrl, zip, info.Sha256, info.Size, MaxLauncherZipBytes, $"BRLauncher {info.Version}", progress, ct).ConfigureAwait(false);
+            ExtractZipSafe(zip, staging, MaxLauncherUnpackedBytes, 500, "BRLauncher.exe");
+        }
+        else
+        {
+            var exe = Path.Combine(UpdatesDir, $"BRLauncher-{info.Version}-win-x64.exe");
+            await DownloadVerifiedAsync(info.DownloadUrl, exe, info.Sha256, info.Size, MaxLauncherZipBytes, $"BRLauncher {info.Version} (executável)", progress, ct).ConfigureAwait(false);
+            if (Directory.Exists(staging)) Directory.Delete(staging, recursive: true);
+            Directory.CreateDirectory(staging);
+            File.Move(exe, Path.Combine(staging, "BRLauncher.exe"), overwrite: true);
+        }
         progress?.Report(new UpdateProgress("ready", 100, $"BRLauncher {info.Version} baixado, conferido (SHA-256) e pronto para instalar."));
         return staging;
     }
@@ -728,6 +860,18 @@ public static class UpdateService
         return null;
     }
 
+    /// <summary>Lê um arquivo .sha256 (um ou mais hashes no início das linhas) e devolve o primeiro hash válido.</summary>
+    private static string? ParseFirstSha(string text)
+    {
+        foreach (var raw in text.Split('\n'))
+        {
+            var first = raw.Trim().Split(new[] { ' ', '\t', '\r' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+            var hash = NormalizeSha(first);
+            if (hash != null) return hash;
+        }
+        return null;
+    }
+
     public static bool TryParseVersion(string? text, out Version version)
     {
         version = new Version(0, 0, 0, 0);
@@ -765,8 +909,45 @@ public static class UpdateService
             problems.Add("fontes de release do runtime");
         if (!IsSafeZipEntryName("BRLauncher.exe") || !IsSafeZipEntryName("pasta/arquivo.txt")) problems.Add("zip válido");
         if (IsSafeZipEntryName("../fora.exe") || IsSafeZipEntryName("/abs.exe") || IsSafeZipEntryName("C:/x.exe") || IsSafeZipEntryName("a/../../b")) problems.Add("zip inválido aceito");
+
+        // Feed padrão do BRLauncher: repositório oficial no GitHub → API de releases/latest
+        if (DefaultLauncherFeed != LauncherApiLatest || LauncherRepo != "BRLauncher/BRLauncher" ||
+            NormalizeGitHubRepoFeed(LauncherRepoUrl) != LauncherApiLatest ||
+            NormalizeGitHubRepoFeed(LauncherRepoUrl + "/releases") != LauncherApiLatest ||
+            NormalizeGitHubRepoFeed(LauncherRepoUrl + "/releases/latest") != LauncherApiLatest ||
+            NormalizeGitHubRepoFeed(LauncherApiLatest) != LauncherApiLatest)
+            problems.Add("feed padrão do GitHub");
+
+        // Release com BRLauncher.exe avulso (formato publicado no GitHub) ou BRLauncher*.zip
+        const string exeRelease = """
+            {"tag_name":"v9.9.9","body":"notas","assets":[
+              {"name":"BRLauncher.exe","size":123,"digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","browser_download_url":"https://github.com/BRLauncher/BRLauncher/releases/download/v9.9.9/BRLauncher.exe"}
+            ]}
+            """;
+        using (var doc = JsonDocument.Parse(exeRelease))
+        {
+            var rel = ReadLauncherRelease(doc.RootElement);
+            if (rel == null || rel.IsZip || rel.Version != "v9.9.9" || rel.AssetName != "BRLauncher.exe" ||
+                NormalizeSha(rel.ShaText) != h || rel.Size != 123)
+                problems.Add("release com BRLauncher.exe avulso");
+        }
+        const string zipRelease = """
+            {"tag_name":"v9.9.9","assets":[
+              {"name":"BRLauncher-9.9.9-win-x64.zip","size":456,"browser_download_url":"https://example.invalid/BRLauncher-9.9.9-win-x64.zip"},
+              {"name":"SHA256SUMS.txt","size":64,"browser_download_url":"https://example.invalid/SHA256SUMS.txt"}
+            ]}
+            """;
+        using (var doc = JsonDocument.Parse(zipRelease))
+        {
+            var rel = ReadLauncherRelease(doc.RootElement);
+            if (rel == null || !rel.IsZip || rel.SumsName != "SHA256SUMS.txt" || rel.Size != 456)
+                problems.Add("release com pacote zip");
+        }
+        if (ParseFirstSha("\n" + h + "  BRLauncher.exe\n") != h || ParseFirstSha("nada") != null)
+            problems.Add("arquivo .sha256");
+
         return problems.Count == 0
-            ? (true, $"BRLauncher {AppVersion}; manifesto/releases, SHA-256 e zip validados offline")
+            ? (true, $"BRLauncher {AppVersion}; GitHub {LauncherRepo} (release com BRLauncher.exe ou .zip), manifesto, SHA-256 e zip validados offline")
             : (false, "falhou: " + string.Join(", ", problems));
     }
 

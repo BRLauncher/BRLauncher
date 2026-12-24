@@ -8,10 +8,11 @@
 Launcher **pt-BR** para Windows (WPF, .NET 10) com **runtime próprio** baseado no
 projeto upstream [skuza-oss/vodka](https://github.com/skuza-oss/vodka)
 (GPL-3.0-or-later). Reúne detecção de hardware e perfis de qualidade,
-monitoramento de **FPS em tempo real**, overlay em jogo **F9/F10**, preparação
-offline de shaders, junção build + `early_xmas`, biblioteca de mods, instalação
-segura de mods do GitHub ou de arquivo local, volante HORI Force (Wheel Bridge)
-e atualização automática do launcher e do runtime.
+monitoramento de **FPS em tempo real** com gráficos nas cores do launcher,
+overlay em jogo **F9/F10**, preparação offline de shaders, junção build +
+`early_xmas`, biblioteca de mods, instalação segura de mods do GitHub ou de
+arquivo local, volante HORI Force (Wheel Bridge) e atualização automática do
+launcher (pelo repositório oficial no GitHub) e do runtime.
 
 > O repositório contém **código-fonte, recursos visuais e documentação do
 > launcher**. Build do jogo, `early_xmas`, runtime instalado, mods, dados do
@@ -77,6 +78,8 @@ A página **Início** (`MainWindow.xaml`, cartão `FPS AGORA`) atualiza a cada
 segundo:
 
 - **FPS atual** e **tempo de frame em ms**;
+- *sparkline* com o histórico dos últimos 60 s (`HomeFpsSpark`); clicar no
+  cartão abre a página de telemetria;
 - resolução de renderização/output do DLSS quando presente;
 - alerta do advisor do runtime, quando houver;
 - estado do jogo (`Parado`, `Em execução`, `aguardando o jogo`).
@@ -86,6 +89,26 @@ Os dados vêm de `LogReader` (`Services\LogReader.cs`), que lê o final de
 `<fps> fps, <ms> ms/frame`, além de linhas de DLSS/Neural Rendering e avisos do
 advisor. Nenhum dado sai do PC.
 
+### Gráficos de FPS e de perfis (cores do launcher)
+
+Em **PC Setup → Telemetria** (`MainWindow.xaml`, `Controls\`) há dois gráficos
+desenhados nativamente em WPF, sem bibliotecas externas, na paleta neon do
+launcher:
+
+- **FPS EM TEMPO REAL** (`TelemetryChart`): FPS atual, média, mínimo, máximo e
+  frame time + curva ao vivo com janela de 60 s, preenchimento em gradiente
+  ciano, grade, escala automática e linha de meta em 60 FPS;
+- **QUALIDADE × FPS POR PERFIL** (`ProfileQualityChart` +
+  `Services\ProfileMetrics.cs`): barras agrupadas para os 6 perfis rápidos,
+  comparando um **índice de qualidade (0–100)** na cor de cada perfil com o
+  **FPS relativo** em ciano (Desempenho = 1,00×), com destaque do perfil ativo.
+  O índice é uma **estimativa comparativa** derivada da resolução interna
+  (NR%/DLSS), do preset de efeitos e do custo do Neural Rendering — não é FPS
+  medido; o FPS real é o do gráfico ao vivo.
+
+No `--selftest` os gráficos recebem uma curva de demonstração (marcada como
+`prévia --selftest`) e são validados junto com os indicadores.
+
 ### Overlay em jogo
 
 - **F9** = painel de desempenho (FPS, frame time, GPU/VRAM, pipelines e avisos).
@@ -93,6 +116,12 @@ advisor. Nenhum dado sai do PC.
 - **F9 é exclusivo da overlay**: antes de abrir o jogo o launcher desliga o
   atalho F9 do Menyoo (`detached_cam_hotkey = NONE` em todos os
   `menyooConfig.ini` do runtime, com backup em `Backups\`).
+- **ReShade em HOME**: `RuntimeTweaksService` garante
+  `[INPUT] KeyOverlay=36,0,0,0` (VK_HOME no formato do ReShade 6.x
+  `tecla,ctrl,shift,alt`) e remove a chave legada `[OVERLAY] KeyOverlay` em
+  todos os `ReShade.ini` usados pelo launcher/jogo (runtime, `bin\`,
+  `%LOCALAPPDATA%\BRLauncherRuntime`, pasta do launcher, build e `early_xmas`),
+  sempre com backup em `Backups\ReShade-<pasta>-<datahora>.ini`.
 - O tema, logotipo neon e título **BR LAUNCHER** são embutidos no
   `BRLauncherGame.exe` e sincronizados com o tema do launcher via
   `LARP_OVERLAY_THEME`.
@@ -273,12 +302,22 @@ tem os dados na pasta interna; o `early_xmas` tem o executável e os `.pad`.
 
 Configurável em **Configurações → Atualizações automáticas**:
 
-- **BRLauncher**: fonte por `BRLAUNCHER_UPDATE_FEED` > campo URL do manifesto >
-  `Atualizacoes\manifest.json` ao lado do `.exe`. Aceita manifesto JSON simples
-  (`version`, `url`, `sha256`, `size`, `notes`, `published`) ou API de releases
-  GitHub/Gitea (asset `BRLauncher*.zip`). O zip precisa ter `BRLauncher.exe` na
-  raiz; depois de conferir, o aplicador faz backup em
-  `Backups\Atualizacao-...`, troca o `.exe` e reabre o launcher.
+- **BRLauncher**: por padrão consulta a última release do repositório oficial
+  **[BRLauncher/BRLauncher](https://github.com/BRLauncher/BRLauncher)**
+  (`https://api.github.com/repos/BRLauncher/BRLauncher/releases/latest`).
+  Ordem de prioridade: `BRLAUNCHER_UPDATE_FEED` > campo de atualização em
+  **Configurações** > GitHub oficial. O campo aceita o endereço do repositório
+  (`https://github.com/DONO/REPO`, com ou sem `/releases`), a API de releases,
+  uma URL de manifesto ou um arquivo `.json`; vazio = GitHub oficial. A release
+  pode trazer `BRLauncher.exe` avulso (formato das releases publicadas) ou
+  `BRLauncher*.zip` com o `BRLauncher.exe` na raiz; o SHA-256 vem do campo
+  `digest` do asset ou de um asset `SHA256SUMS.txt`/`*.sha256` da mesma
+  release. Se o GitHub não responder, o `Atualizacoes\manifest.json` local
+  (quando existir) é usado como reserva. Depois de conferir, o download é
+  preparado em `Dados\Updates\staging-launcher-<versão>` e o aplicador faz
+  backup em `Backups\Atualizacao-...`, troca o `.exe` com o launcher fechado e
+  reabre o BRLauncher (nunca sobrescreve `Dados\`, `Perfis\`, `Backups\`,
+  `Runtime\`, `Atualizacoes\` nem `Volante\`).
 - **Runtime do BRLauncher**: consulta releases oficiais do upstream
   `skuza-oss/vodka` nesta ordem: `git.vodka.build` (primário), `git.gtahub.st`
   (reserva) e GitHub (último recurso, pois passou a responder 451). Baixa o
@@ -351,15 +390,20 @@ BRLauncher/
     ModsService.cs          ativar/desativar mods, integridade e perfis
     ModsLibraryService.cs   biblioteca Mods\ (fontes, prontos, compilados, pacotes)
     GitHubModInstallService*.cs  instalação segura de mods do GitHub/arquivo local
-    RuntimeTweaksService.cs câmera/Kerosene (F4/F12) e F9 exclusivo da overlay
+    RuntimeTweaksService.cs câmera/Kerosene (F4/F12), F9 exclusivo da overlay e ReShade em HOME
+    ProfileMetrics.cs       índices de qualidade × FPS relativo dos 6 perfis (gráfico)
     ThemeService.cs         temas de cor e especificação do overlay
     ColorPickerDialog.cs    seletor de cor personalizado
     LogReader.cs            leitura de FPS/frame time/DLSS/alertas do log ao vivo
     WheelBridgeService.cs / WheelInputService.cs  volante HORI Force
     LegacyMigrationService.cs  migração automática do layout antigo
     MemoryOptimizer.cs / TaskCenter.cs / SynthScene.cs / Fx.cs / SystemInfo.cs
+  Controls\
+    TelemetryChart.cs       gráfico de linha/área de FPS (WPF puro, cores do tema)
+    ProfileQualityChart.cs  gráfico de barras qualidade × FPS por perfil
   Theme\Styles.xaml         estilos, cores neon e animações
-  Assets\                   imagens de fundo/banners e ícone
+  Assets\                   imagens de fundo/banners e ícone (usados na interface)
+  Assets\Referencias\       imagens de referência visual (não compiladas no exe)
   Fonts\                    Orbitron (SIL OFL 1.1) + licença
   Resources\                Runtime-LICENSE.txt (GPL-3.0-or-later) e get-runtimes.ps1
   Atualizacoes\             manifest.exemplo.json e LEIA.txt
@@ -392,6 +436,7 @@ O `.gitignore` exclui:
 - `Dados/`, `Backups/`, `Perfis/`, `Runtime/`, `Volante/` — config local,
   perfis, backups, runtime/mods e volante;
 - `Atualizacoes\manifest.json` (feed de produção) e zips de atualização;
+- `publish/`, `selftest_*.png` e `selftest.log` (capturas/log de teste);
 - logs, temporários e `*.brlauncher.tmp`.
 
 Também não pertencem ao repositório: a build do jogo, `early_xmas`, o jogo em si

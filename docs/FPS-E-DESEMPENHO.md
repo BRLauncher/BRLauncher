@@ -36,11 +36,48 @@ O último valor válido encontrado no trecho lido é usado. Quando o jogo não e
 em execução (`GameRunner.IsRunning`), o card mostra `—`. A leitura é somente
 local, sem envio de dados para a internet.
 
-## 2. Overlay em jogo (F9 / F10)
+O cartão **FPS AGORA** também tem um *sparkline* (`HomeFpsSpark`) com as últimas
+60 amostras; clicar no cartão abre a página **PC Setup** (telemetria).
+
+### Gráficos de FPS e de qualidade × FPS
+
+- **FPS em tempo real** (`PerfFpsChart`, `Controls/TelemetryChart.cs`): janela
+  de 60 amostras (1 por segundo), eixo automático (30/60/90/120/144/165/240…),
+  linha de meta tracejada em 60 FPS, preenchimento em gradiente ciano e ponto
+  final destacado. Ao lado aparecem FPS atual, média, mínimo, máximo e frame
+  time da janela. Sem jogo em execução o gráfico mostra o estado vazio e o
+  histórico é limpo ao parar.
+- **Qualidade × FPS por perfil** (`PerfProfileChart`,
+  `Controls/ProfileQualityChart.cs` + `Services/ProfileMetrics.cs`): barras
+  agrupadas dos 6 perfis rápidos. Cada perfil tem:
+  - barra de **qualidade** (0–100) na cor do perfil: `0,7 × √(pixels do perfil /
+    pixels do perfil Máximo) × 100 + 0,3 × média dos presets de efeitos × 100`;
+  - barra de **FPS relativo** (ciano): `√(custo do Desempenho / custo do perfil)`,
+    com Desempenho = 1,00×; o custo combina pixels internos (resolução × escala
+    NR/DLSS), custo do Neural Rendering (×1,08) e peso dos efeitos.
+  - O perfil ativo (`LastProfile`) ganha contorno rosa e selo **ATIVO**.
+  - Esses índices são **estimativas comparativas** entre perfis (úteis para
+    escolher entre qualidade e FPS), não uma medição do jogo; o FPS real de uma
+    sessão aparece no gráfico ao vivo acima.
+- No `--selftest` os dois gráficos recebem uma curva de demonstração marcada
+  como `prévia --selftest`; `telemetria: OK` no log valida indicadores, as 60
+  amostras, os 6 perfis e as regras do índice (Máximo com maior qualidade,
+  Desempenho = 1,00× e Hardcore mais rápido que Desempenho).
+
+## 2. Overlay em jogo (F9 / F10) e ReShade (HOME)
 
 - **F9**: abre/fecha o painel de desempenho (FPS, frame time, GPU/VRAM,
   pipelines e avisos).
 - **F10**: abre/fecha o menu de ajustes do overlay.
+- **ReShade**: `RuntimeTweaksService.ApplyReshadeHomeKey` garante a tecla
+  **HOME** no ReShade 6.x gravando `[INPUT] KeyOverlay=36,0,0,0`
+  (`tecla,ctrl,shift,alt`; VK_HOME = 0x24 = 36) e removendo a chave antiga
+  `[OVERLAY] KeyOverlay`. São verificados os `ReShade.ini` do runtime
+  (`RuntimeRoot`, `RuntimeRoot\bin`), de `%LOCALAPPDATA%\BRLauncherRuntime`, da
+  pasta do launcher, da build do jogo (`GameDir`, build resolvida e `bin\`) e do
+  `ExecPackDir` (`early_xmas`); qualquer alteração gera backup em
+  `Backups\ReShade-<pasta>-<datahora>.ini`. O `--selftest` (`camera: OK`) confere
+  o valor em todos os arquivos encontrados.
 - **F9 é exclusivo da overlay**: `RuntimeTweaksService` altera todos os
   `menyooConfig.ini` do runtime (`detached_cam_hotkey = NONE`) antes de abrir o
   jogo, com backup em `Backups/`. O atalho F9 do Menyoo (Free Cam/Object

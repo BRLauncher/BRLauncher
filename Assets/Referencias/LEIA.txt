@@ -1,0 +1,15 @@
+ARTE DE REFERÊNCIA (NÃO É CARREGADA PELO LAUNCHER)
+==================================================
+
+Esta pasta guarda as imagens de referência visual usadas para desenhar a
+identidade do BRLauncher (GTA VI / Vice City e Infernus). Nenhum destes
+arquivos é compilado no BRLauncher.exe nem exibido na interface.
+
+- contato.jpg, gta-ref1..8.* .......... referências de estilo da interface
+- infernus-ref1..8.* .................. referências do carro Infernus
+- banner-wheel.original.png ........... banner original antes do tratamento neon
+- icon-neon-original.jpeg ............. arte original do ícone neon
+
+Os arquivos realmente usados pela interface ficam em Assets\GtaVI\ (fundos e
+banners) e Assets\sport-steering-wheel.png (volante da página Volante). Veja a
+seção "Estrutura do projeto" do README.md.

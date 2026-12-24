@@ -21,4 +21,10 @@ Atualizacoes/manifest*.json
 # Logs e temporários
 *.log
 *.tmp
+*.part
 *.brlauncher.tmp
+
+# Publicação local e capturas de teste
+publish/
+selftest_*.png
+selftest.log

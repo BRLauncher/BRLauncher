@@ -21,8 +21,10 @@ de terceiros no build além do próprio SDK .NET.
 | `Services/HardwareScanner.cs` | Leitura de GPU/VRAM/driver, RAM, CPU/threads, tela, pagefile, HAGS, modelo NR e recomendação de perfil |
 | `Services/PcSetupService.cs` | Checagens do PC Setup, correções com UAC e preparação offline de shaders (`prepare-shaders`/`translate`) |
 | `Services/RuntimesService.cs` | Catálogo de componentes de runtime com SHA-256, verificação e reparo |
-| `Services/UpdateService.cs` | Atualização automática do BRLauncher e do runtime (manifesto, releases GitHub/Gitea, SHA-256, backup) |
-| `Services/RuntimeTweaksService.cs` | Ajustes de compatibilidade: câmera 1ª pessoa, Kerosene F4/F12 e Menyoo sem F9 |
+| `Services/UpdateService.cs` | Atualização automática do BRLauncher (release do GitHub `BRLauncher/BRLauncher` por padrão, ou manifesto/repo/URL) e do runtime (releases, SHA-256, backup) |
+| `Services/RuntimeTweaksService.cs` | Ajustes de compatibilidade: câmera 1ª pessoa, Kerosene F4/F12, Menyoo sem F9 e ReShade com HOME (`[INPUT] KeyOverlay=36,0,0,0`) |
+| `Services/ProfileMetrics.cs` | Índices estimados de qualidade (0–100) e FPS relativo dos 6 perfis para o gráfico comparativo |
+| `Controls/TelemetryChart.cs`, `Controls/ProfileQualityChart.cs` | Gráficos WPF puros de FPS ao vivo e de qualidade × FPS por perfil |
 | `Services/ThemeService.cs`, `Services/ColorPickerDialog.cs` | 8 temas neon, cor personalizada e especificação de cores do overlay F9/F10 |
 | `Services/LogReader.cs` | Leitura do log ao vivo: FPS, ms/frame, DLSS, NR e alertas do advisor |
 | `Services/ModsService.cs` | Ativação/desativação de mods (`.off`/`.disabled`), integridade SHA-256 e perfis de mods |
@@ -34,7 +36,8 @@ de terceiros no build além do próprio SDK .NET.
 | `Services/SystemInfo.cs`, `Services/TaskCenter.cs`, `Services/SynthScene.cs`, `Services/Fx.cs` | Informações do sistema, tarefas em tempo real e efeitos visuais |
 | `Theme/Styles.xaml` | Estilos, cores neon, animações e identidade visual |
 | `Fonts/` | Orbitron Medium/Bold/Black + licença SIL OFL 1.1 |
-| `Assets/` | Banners, fundos e ícone neon |
+| `Assets/` | Banners, fundos e ícone neon usados pela interface |
+| `Assets/Referencias/` | Imagens de referência visual (não são compiladas no executável) |
 | `Resources/Runtime-LICENSE.txt` | Licença/aviso GPL-3.0-or-later do runtime upstream |
 | `Resources/get-runtimes.ps1` | Script oficial de download/verificação de runtimes (GPL-3.0-or-later) |
 | `Atualizacoes/` | Exemplo de manifesto e instruções de publicação |
@@ -158,9 +161,11 @@ mods do GitHub/arquivo local, com validação e backup).
 
 ## 5. Política de atualização e integridade
 
-- **Launcher**: manifesto JSON local/URL/`BRLAUNCHER_UPDATE_FEED` ou release
-  GitHub/Gitea; valida versão, tamanho e SHA-256 antes de trocar o `.exe`;
-  backup em `Backups/Atualizacao-...`; reinicia o launcher.
+- **Launcher**: release oficial do GitHub `BRLauncher/BRLauncher` por padrão
+  (`releases/latest`; asset `BRLauncher.exe` avulso ou `BRLauncher*.zip`), ou
+  manifesto JSON local/URL/`BRLAUNCHER_UPDATE_FEED` como alternativa/reserva;
+  valida versão, tamanho e SHA-256 antes de trocar o `.exe`; backup em
+  `Backups/Atualizacao-...`; reinicia o launcher.
 - **Runtime sem marca**: releases oficiais do upstream com `SHA256SUMS.txt` e
   `digest` da release; aplica apenas com o jogo fechado e preserva dados.
 - **Runtime com marca BRLauncher**: atualização automática do upstream
