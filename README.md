@@ -154,7 +154,8 @@ MIP Bias e trabalhadores de sub-render.
   e `Services\*.cs` (25+ módulos), com estilos em `Theme\Styles.xaml`,
   recursos em `Assets\`, `Fonts\` (Orbitron, SIL OFL 1.1) e `Resources\`.
 - **Runtime próprio**: `Runtime\BRLauncher\BRLauncherGame.exe`, derivado de
-  `skuza-oss/vodka` **v0.9.1** (GPL-3.0-or-later) com overlay/marca do
+  `skuza-oss/vodka` **v0.9.2** (GPL-3.0-or-later; base portada de
+  `BVRMods/vodka-vr` `v0.9.2-vr.1` após o DMCA do repositório original) com overlay/marca do
   BRLauncher, marcado por `BRLauncher-runtime.brand`, e com o filtro
   anisotrópico configurável por proporção (`LARP_ANISO` / `anisotropic_filtering`:
   `off`, `2x`, `4x`, `8x`, `16x`; padrão `16x`). Licença e créditos em

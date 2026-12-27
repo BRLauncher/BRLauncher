@@ -441,10 +441,20 @@ RUNTIME DO BRLAUNCHER / JOGO (atualizado na 1.6.0):
     0.9.1+" da página Avançado, o combo "Filtro anisotrópico" escolhe Padrão
     do jogo (original), 2x, 4x, 8x ou 16x (padrão). O launcher envia LARP_ANISO
     (off/2x/4x/8x/16x) e LARP_ANISO_16 (0/1, compatibilidade) e reinicia o
-    jogo para aplicar. O runtime 0.9.1 do BRLauncher foi recompilado para
+    jogo para aplicar. O runtime 0.9.2 do BRLauncher foi recompilado para
     aceitar a proporção nos samplers estáticos e dinâmicos, no settings.ini
     (anisotropic_filtering) e no F10; o cache de pipelines aquecidas distingue
     cada proporção. Configs antigas com DisableAniso16=true viram "off".
+
+  - Motor 0.9.2 (1.11.0): BRLauncherGame.exe recompilado sobre a base 0.9.2
+    (portada de BVRMods/vodka-vr v0.9.2-vr.1, pois o repositorio original caiu
+    por DMCA), mantendo overlay F9/F10 neon, paleta BRLauncher, titulo da janela
+    BRLauncher, filtro anisotropico configuravel e Marcador proprio. Novidades:
+    frame pacing dividido entre flip e Present (LARP_PRESENT_GATE=1 por padrao),
+    hitches separados, presets DLSS SR/RR separados, melhorias de VRAM/DLSS 5,
+    DualSense USB/Bluetooth e diagnostico do driver NVIDIA 621.47. O cache de
+    shaders e a tabela de traducao da 0.9.1 sao reaproveitados (0 recompilacoes).
+    Backup do exe anterior em Backups\Runtime-0.9.1-para-0.9.2-*.
 
   - Runtime 0.9.1 (1.8.0): o BRLauncherGame.exe foi recompilado sobre o
     upstream VODKA 0.9.1 mantendo o overlay/marca do BRLauncher; o

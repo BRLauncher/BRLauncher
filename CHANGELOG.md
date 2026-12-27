@@ -3,6 +3,26 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 o projeto segue versionamento semântico (`MAJOR.MINOR.PATCH`).
 
+## [1.11.0] — 2026-12-27
+
+### Alterado
+- **Motor do BRLauncher atualizado para a base 0.9.2** (`BRLauncherGame.exe`, sem nome antigo
+  em arquivos, título da janela `BRLauncher` e overlay F9/F10 neon com paleta BRLauncher):
+  - **Frame pacing dividido** entre o flip do jogo e o `Present` final sob um único prazo
+    (`LARP_PRESENT_GATE`, ligado por padrão; `0` restaura o comportamento antigo) e relatórios
+    de *hitches* separando espera do apresentador, envio de comandos e apresentação;
+  - **Pressão de VRAM e DLSS 5**: presets separados para DLSS SR e Ray Reconstruction,
+    retentativa mais lenta sob pressão de VRAM, prioridade de residentes e correção de
+    leituras da GPU; `LARP_FRAME_GENERATOR=3` habilita XeSS FG;
+  - **DualSense e controles** (USB/Bluetooth, alto-falante, remapeamento e *prompts*
+    por último dispositivo) e correções de inicialização/diagnóstico, incluindo o
+    reconhecimento da falha do compilador de shaders no driver NVIDIA 621.47;
+  - **Compatibilidade preservada**: cache de shaders e tabela de tradução da 0.9.1
+    reaproveitados (**0 recompilações de shaders / 0 mudanças na tabela**), com o filtro
+    anisotrópico configurável (`LARP_ANISO`: `off`, `2x`, `4x`, `8x`, `16x`; legado
+    `LARP_ANISO_16`) e o overlay/marca próprios do BRLauncher mantidos.
+- Versão do launcher e documentação atualizadas para o runtime 0.9.2.
+
 ## [1.10.0] — 2026-12-23
 
 ### Adicionado

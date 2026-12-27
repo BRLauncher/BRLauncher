@@ -78,11 +78,14 @@ Runtime/BRLauncher/
   automática do upstream é desativada para não substituir a build personalizada
   por uma build sem marca; a verificação apenas informa a versão disponível no
   upstream. O launcher ainda permite atualizar manualmente os componentes de
-  runtime via `Runtimes`. O runtime instalado é a v0.9.1 recompilada com o
+  runtime via `Runtimes`. O runtime instalado é a v0.9.2 recompilada com o
   overlay do BRLauncher e com o filtro anisotrópico configurável por proporção
   (`LARP_ANISO` / `anisotropic_filtering`: `off`, `2x`, `4x`, `8x`, `16x`;
   `LARP_ANISO_16` continua aceito como alias de 0/1) (marcador e versão em
-  `BRLauncher-runtime.version`).
+  `BRLauncher-runtime.version`). Na 0.9.2 o limitador de FPS divide a espera entre
+  flip e `Present` (`LARP_PRESENT_GATE`, ligado por padrão), os presets de DLSS SR
+  e Ray Reconstruction são separados e há melhorias de VRAM/DualSense mantendo o
+  cache de shaders da 0.9.1.
 - **Atualização do runtime**: quando habilitada para uma instalação sem marca,
   consulta as releases oficiais (`git.vodka.build/skuza/vodka`, reserva
   `git.gtahub.st/skuza/vodka`, GitHub por último), baixa `vodka-win64.zip` + `SHA256SUMS.txt`,
