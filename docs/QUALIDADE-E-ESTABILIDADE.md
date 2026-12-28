@@ -62,6 +62,7 @@ principais.
 | `links` | Botões do site (`br-launcher-boost.base44.app`) e do LivePix (`livepix.gg/brlauncher`) visíveis abaixo do menu e acima do cartão de sistema |
 | `juncao` | Build + `early_xmas` montados (exe, `.pad`, `.rpf`), idênticos vs. copiados |
 | `biblioteca-mods` | Pasta `Mods/`, fontes, prontos, compilados, pacotes, `SHA256SUMS.txt`/manifesto e zips válidos |
+| `lab-portwatch` | Padrão do PortWatch Lab: checklist (aceita DLSS/FSR Qualidade, XeSS Ultra Qualidade e upscaler do jogo em 2/3; recusa FG 2x, MFG-Unlocker, 1440p, RT off, DLSS Desempenho e runtime 0.9.1), `07-PortWatch-Lab.ini`, relatório e reescrita de um `settings.ini` temporário no estado do Hardcore; confere também `LARP_RR_PRESET`, presets DLSS J/K/L/M (A–E → padrão), combos e UI do cartão (sem alterar o `settings.ini` real) |
 
 Resultado esperado: log termina com todas as linhas `OK` e processo retorna
 código `0`.

@@ -458,7 +458,7 @@ public static class SettingsService
         }
     }
 
-    private static void WriteMapped(IniFile ini, GameSettings s)
+    internal static void WriteMapped(IniFile ini, GameSettings s)
     {
         ini.Set("picture", "frame_rate", s.FrameRate.ToString());
         ini.Set("picture", "upscaler", s.Upscaler);

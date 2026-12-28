@@ -68,6 +68,14 @@ Atualizacoes automaticas). Ele cuida de duas coisas:
      estiver ligado e o jogo estiver aberto, a atualizacao fica pendente e e
      aplicada assim que o jogo fechar.
 
+PORTWATCH LAB (1.12.0)
+- O cartao "PortWatch Lab - Padrao de teste" no topo da pagina Avancado confere
+  a checklist do ranking (saida 3840x2160, render 2560x1440 em DLSS/FSR
+  Qualidade, XeSS Ultra Qualidade ou upscaler do jogo em 67%, ray tracing
+  ligado, sem Frame Generation), aplica o padrao com backup do settings.ini e
+  copia um resumo do teste (tambem salvo em Dados\relatorio-portwatch-lab.txt).
+- A pasta Perfis\ traz o 07-PortWatch-Lab.ini como perfil de referencia.
+
 VARIAVEIS DE AMBIENTE
 - BRLAUNCHER_UPDATE_FEED: fonte de atualizacao do BRLauncher (vence a config).
   Vazio = GitHub oficial (BRLauncher/BRLauncher).

@@ -148,6 +148,24 @@ Rendering. O limite de FPS fica em **Configurações → Limite de FPS**
 (`LARP_FRAME_RATE`), com opções de VSync, tearing, Async Compute, DLSS Preset,
 MIP Bias e trabalhadores de sub-render.
 
+#### Padrão PortWatch Lab (1440p → 4K, RT, sem Frame Generation)
+
+Para pontuar no ranking do [PortWatch Lab](https://portwatch-vi.xyz), o teste
+precisa seguir a regra do site: saída **3840×2160**, render em **2560×1440**
+(DLSS/FSR Qualidade, XeSS Ultra Qualidade ou upscaler do jogo em 67%), **ray
+tracing ligado** e **nenhum Frame Generation**. A página **Avançado** traz no
+topo o cartão **PortWatch Lab — Padrão de teste** com checklist ao vivo,
+**Aplicar padrão do Lab** (grava `settings.ini` com backup + opções de
+lançamento no `config.json`), **Copiar resumo do teste** (relatório pronto para
+o formulário do site, também salvo em `Dados\relatorio-portwatch-lab.txt`) e
+**Reavaliar**. A pasta `Perfis\` ganha o `07-PortWatch-Lab.ini` como perfil de
+referência. A nota do Lab é 30 pontos na escada até Playable + 70 × (40% FPS
+médio ÷ 30, 40% fidelidade vs Xbox Series X e 20% memória: 60% VRAM + 40% RAM).
+
+No runtime 0.9.2 o **preset DLSS** do Super Resolution usa apenas J/K/L/M
+(A–E foram removidos) e o **preset do Ray Reconstruction** (`LARP_RR_PRESET`)
+tem combo próprio: Automático (F → E em driver antigo), F, E ou D.
+
 ## Fontes e runtimes
 
 - **Fontes do launcher**: C#/WPF (.NET 10) em `App.xaml.cs`, `MainWindow.xaml.cs`
@@ -192,7 +210,9 @@ Tabela completa de módulos, versões, origens e políticas de atualização em
 - **Autoteste completo** (`BRLauncher.exe --selftest`): percorre as 11 páginas,
   verifica layout do Início e menus, nome do processo/runtime, atualizações e
   hashes, câmera/Kerosene/Menyoo, marca/cores/posição do overlay, junção
-  build + `early_xmas` e biblioteca de mods (`SHA-256/zip/manifesto`).
+  build + `early_xmas`, biblioteca de mods (`SHA-256/zip/manifesto`), os
+  presets de DLSS/Ray Reconstruction e o padrão PortWatch Lab (checklist,
+  `07-PortWatch-Lab.ini`, relatório e reescrita de um `settings.ini` temporário).
 - **Backups automáticos** antes de substituir `settings.ini`, `menyooConfig.ini`,
   arquivos do jogo/runtime, exe do launcher ou mods.
 - **Integridade**: validação SHA-256 de downloads, runtime, pacotes de mods,
@@ -226,9 +246,11 @@ Checklist completo, fluxo de verificação e solução de problemas em
   GitHub ou arquivo local (`.zip`, `.asi`, `.dll`), biblioteca `Mods\` com
   importação de fontes/prontos, compilação via `build.bat`/MSVC e geração de
   `.zip` + `SHA256SUMS.txt`.
-- **Avançado**: variáveis de ambiente `LARP_*`, orçamento de streaming/card,
-  cache DStorage, MIPs mantidos, diagnósticos de crash, mods nativos, DualSense
-  e perfis de mods. A seção **Gráficos do runtime 0.9.1+** traz Raw reflections
+- **Avançado**: cartão **PortWatch Lab** (checklist do padrão de teste 1440p → 4K,
+  aplicar padrão do Lab, copiar resumo do teste), presets DLSS (Super Resolution
+  J/K/L/M e Ray Reconstruction F/E/D/automático), variáveis de ambiente `LARP_*`,
+  orçamento de streaming/card, cache DStorage, MIPs mantidos, diagnósticos de
+  crash, mods nativos, DualSense e perfis de mods. A seção **Gráficos do runtime 0.9.1+** traz Raw reflections
   (`LARP_RR_RAW`), a proporção do filtro anisotrópico (`LARP_ANISO`: Padrão do
   jogo, 2x, 4x, 8x ou 16x, padrão 16x; `LARP_ANISO_16` vai junto para
   compatibilidade) e a interface ultrawide Series X (`LARP_UW_MAP=plane`).
@@ -393,6 +415,7 @@ BRLauncher/
     GitHubModInstallService*.cs  instalação segura de mods do GitHub/arquivo local
     RuntimeTweaksService.cs câmera/Kerosene (F4/F12), F9 exclusivo da overlay e ReShade em HOME
     ProfileMetrics.cs       índices de qualidade × FPS relativo dos 6 perfis (gráfico)
+    PortWatchLabService.cs  padrão do PortWatch Lab: checklist, aplicar padrão, perfil 07 e relatório
     ThemeService.cs         temas de cor e especificação do overlay
     ColorPickerDialog.cs    seletor de cor personalizado
     LogReader.cs            leitura de FPS/frame time/DLSS/alertas do log ao vivo

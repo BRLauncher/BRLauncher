@@ -753,3 +753,102 @@ ORGANIZAÇÃO DO REPOSITÓRIO
     Controls\ProfileQualityChart.cs, Services\ProfileMetrics.cs e
     Assets\Referencias\. O .gitignore passou a ignorar publish/, selftest_*.png
     e selftest.log.
+
+
+================================================================
+PORTWATCH LAB — PADRÃO DE TESTE 1440p → 4K (v1.12.0 · 28/12/2026)
+================================================================
+
+COMO O PORTWATCH LAB (https://portwatch-vi.xyz) PONTUA UM BUILD
+  - A nota do Lab é 30 pontos na escada de funcionamento (Playable = 30) +
+    70 pontos proporcionais: 40% FPS médio ÷ 30 (soma até 30 fps), 40% de
+    fidelidade visual comparada ao Xbox Series X (cheia a partir de 20 fps) e
+    20% de memória (60% VRAM + 40% RAM; nota máxima até 8 GB de VRAM e 16 GB
+    de RAM). Acima de 30 fps o desempenho não soma mais pontos.
+  - Desde 16/12/2026 o formulário do Lab só aceita testes com:
+      saída 3840×2160 (4K), render em 2560×1440 (DLSS ou FSR no Qualidade,
+      XeSS no Ultra Qualidade, ou o upscaler do jogo em 67%), ray tracing
+      ligado e NENHUM Frame Generation (DLSS/FSR/XeSS FG, AFMF, Smooth Motion,
+      Lossless Scaling; RSR/NIS também não valem).
+  - A evidência precisa mostrar pelo menos 3840×2160 (cada lado pode ficar 3%
+    abaixo): captura com a overlay F9 ligada (FPS, frametime, VRAM e RAM) ou,
+    de preferência, um log de frame-time — o log pesa 4× mais que números
+    digitados; a captura com overlay pesa 2,5×. Relatórios expiram em 14 dias.
+
+CARTÃO "PORTWATCH LAB — PADRÃO DE TESTE (2560×1440 → 3840×2160)"
+  No topo da página Avançado. Ele lê o config.json, o settings.ini do runtime
+  e a versão do runtime e mostra a checklist ao vivo:
+    [OK] / [FALTA]  requisitos obrigatórios (5):
+      - runtime BRLauncher 0.9.2 ou mais novo;
+      - saída 3840×2160;
+      - DLSS/FSR Qualidade, XeSS Ultra Qualidade ou upscaler do jogo em 2/3
+        (render 2560×1440);
+      - ray tracing ligado (LARP_RT=hardware);
+      - sem Frame Generation (frame_generation=off e MFG-Unlocker desligado).
+    [OK] / [REC]    recomendados (7): DLSS 5 (Neural Rendering) e Frame Warp
+      desligados para o caminho DLSS clássico; texturas completas e 8 efeitos
+      no ultra; VSync desligado; filtro anisotrópico 16x; overlay F9 ligado;
+      limite de FPS 60/120; mods nativos desligados durante o teste.
+  O selo à direita mostra "PRONTO PARA O LAB" ou "FALTAM REQUISITOS" com a
+  contagem de obrigatórios e recomendados. "Reavaliar" relê os arquivos.
+
+BOTÃO "APLICAR PADRÃO DO LAB"
+  - Faz backup do settings.ini em Backups\settings_<datahora>.ini e grava o
+    padrão do Lab no settings.ini ativo:
+      upscaler = dlss · upscaler_mode = quality · scaling_mode = 2/3
+      frame_generation = off (gerador dlss) · reflex = on
+      neural_rendering = off · frame_warp = off · ray_reconstruction = off
+      texture_detail = full · hdr/heat_haze = off
+      sombras, volumétricos, água, espelhos, iluminação, partículas, reflexos
+      e árvores = ultra; qualidade global/GI/sombras RT/cabelo/POM/decals/
+      streaming/água/timecycle = ultra; VRS = off; Async Compute = on;
+      resolução das reflexões d'água 2048×1024; MSAA do mapa = on; e as
+      chaves de distância/LOD do PC Fraco/Hardcore voltam ao padrão do jogo.
+    (Ajuste em Gráficos depois, se quiser: tudo isso também aparece nos combos.)
+  - Ajusta o lançamento em Dados\config.json: console Series X, resolução
+    3840x2160, ultrawide off, RT hardware, VSync off, tearing permitido,
+    Async Compute on, MFG-Unlocker off, Raw reflections off, filtro
+    anisotrópico 16x, interface ultrawide off, overlay F9 on; se o limite de
+    FPS estiver abaixo de 60, sobe para 120. A escala do upscaler do jogo
+    também fica em 2/3, então "Jogo (TAAU)" também cai em 2560×1440.
+  - As opções avançadas de DLSS (preset SR, Ray Reconstruction, INT8, MIP
+    bias, orçamentos) não são mexidas.
+  - Com o jogo aberto, reinicie o jogo depois de aplicar.
+
+BOTÃO "COPIAR RESUMO DO TESTE"
+  - Monta um relatório de texto com runtime, hardware (GPU/VRAM/driver, CPU,
+    RAM, tela), configuração usada, a conferência da checklist, os campos
+    prontos para o formulário do Lab (upscaler, frame generation, ray tracing,
+    FPS médio/mínimo/máximo, VRAM, RAM, minutos, crashes, evidência) e como a
+    nota é calculada.
+  - Copia para a área de transferência e salva em
+    Dados\relatorio-portwatch-lab.txt para guardar ou colar no site.
+
+PERFIL DE REFERÊNCIA Perfis\07-PortWatch-Lab.ini
+  - A pasta Perfis\ agora traz também o 07-PortWatch-Lab.ini, recriado a cada
+    abertura junto com os 6 perfis rápidos. Ele é o settings.ini equivalente ao
+    botão "Aplicar padrão do Lab" (para copiar por cima do settings.ini sem o
+    launcher) e não substitui os 6 perfis rápidos.
+
+PRESETS DE DLSS DO RUNTIME 0.9.2 (página Avançado → DLSS 5 E FRAME GENERATION)
+  - Preset DLSS (Super Resolution): Padrão do runtime (auto), J, K, L ou M.
+    Os presets A–E foram removidos do DLSS Super Resolution no runtime 0.9.2
+    (pedir A–E agora cai em Padrão; um config antigo com E/D/C/B/A é
+    convertido para Padrão). Continua sendo LARP_DLSS_PRESET.
+  - Preset DLSS Ray Reconstruction (novo): Automático (pede F e cai para E em
+    driver antigo — precisa de driver 580+ para o F), F, E ou D. Enviado como
+    LARP_RR_PRESET; só tem efeito com "Ray Reconstruction" ligado na página
+    Gráficos.
+  - O autoteste confere os dois (combos, variável de ambiente e sanitização).
+
+VALIDAÇÃO (28/12 · v1.12.0)
+  - Build Release 0 avisos/0 erros; publish em Desktop\BRLauncher;
+    --selftest exit 0 com todas as linhas OK, incluindo:
+      lab-portwatch: OK (padrão 5/5 obrigatórios + 7/7 recomendados · 89
+      linhas no perfil 07-PortWatch-Lab.ini · relatório com 53 linhas ·
+      settings.ini do Hardcore reescrito para o Lab: pronto · recusas
+      (FG 2x, MFG, 1440p, RT off, DLSS Desempenho, 0.9.1) OK; LARP_RR_PRESET
+      =e/ausente=True/True protegido=True; combos=True; ui=True)
+    (o autoteste usa um INI temporário e não altera o seu settings.ini).
+  - Captura selftest_5.png (página Avançado) conferida: cartão do Lab no topo,
+    checklist com [OK]/[FALTA]/[REC] e botões.

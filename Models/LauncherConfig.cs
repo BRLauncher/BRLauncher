@@ -50,7 +50,10 @@ public sealed class LauncherConfig
     //  Mesmo mapeamento de variáveis de ambiente/argumentos do runtime (GPL-3.0-or-later,
     //  créditos no README.md), conferido no código-fonte.
     // ------------------------------------------------------------------
-    public string DlssPreset { get; set; } = "default";     // default | M L K J E D C B A
+    /// <summary>Preset do DLSS Super Resolution (LARP_DLSS_PRESET). No runtime 0.9.2: default | J | K | L | M (A–E foram removidos e voltam para default).</summary>
+    public string DlssPreset { get; set; } = "default";     // default | M L K J
+    /// <summary>Preset do DLSS Ray Reconstruction (LARP_RR_PRESET, runtime 0.9.2+): default (Auto/F, cai para E em driver antigo) | f | e | d. Só vale com ray_reconstruction=on.</summary>
+    public string RrPreset { get; set; } = "default";       // default | f | e | d
     public string DlssInt8 { get; set; } = "off";           // off | auto-precision | auto-performance | m-int8 | m-perf | l-int8 | l-perf
     public double? MipBias { get; set; }
     public int SubrenderWorkers { get; set; }               // 0 = automático; 5..8
@@ -405,11 +408,12 @@ public sealed class LauncherConfig
 
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-    private static readonly string[] DlssPresets = { "default", "M", "L", "K", "J", "E", "D", "C", "B", "A" };
+    private static readonly string[] DlssPresets = { "default", "M", "L", "K", "J" };
+    private static readonly string[] RrPresets = { "default", "f", "e", "d" };
     private static readonly string[] DlssInt8Modes = { "off", "auto-precision", "auto-performance", "m-int8", "m-perf", "l-int8", "l-perf" };
 
     /// <summary>Corrige valores fora da faixa aceita pelo runtime (igual ao Config::load do upstream).</summary>
-    private void Sanitize()
+    internal void Sanitize()
     {
         ThemePreset = (ThemePreset ?? "default").Trim().ToLowerInvariant();
         if (ThemePreset is not ("default" or "custom" or "green" or "cyan" or "blue" or "purple" or "orange" or "red" or "lime"))
@@ -430,7 +434,18 @@ public sealed class LauncherConfig
         CacheDir = (CacheDir ?? "").Trim();
         ModsDir = (ModsDir ?? "").Trim();
         if (SubrenderWorkers != 0) SubrenderWorkers = Math.Clamp(SubrenderWorkers, 5, 8);
+        DlssPreset = (DlssPreset ?? "default").Trim();
+        if (!DlssPreset.Equals("default", StringComparison.OrdinalIgnoreCase)) DlssPreset = DlssPreset.ToUpperInvariant();
+        // A–E foram removidos do Super Resolution no runtime 0.9.2 (o motor volta para Auto).
         if (!DlssPresets.Contains(DlssPreset)) DlssPreset = "default";
+        RrPreset = (RrPreset ?? "default").Trim().ToLowerInvariant();
+        RrPreset = RrPreset switch
+        {
+            "f" or "6" or "auto" => "f",
+            "e" or "5" => "e",
+            "d" or "4" => "d",
+            _ => RrPresets.Contains(RrPreset) ? RrPreset : "default"
+        };
         if (!DlssInt8Modes.Contains(DlssInt8)) DlssInt8 = "off";
         if (MipBias is double b && (!double.IsFinite(b) || b < -16 || b > 16)) MipBias = null;
         if (PrepareMode is not ("full" or "balanced" or "fast")) PrepareMode = "full";

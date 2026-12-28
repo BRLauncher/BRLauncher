@@ -1694,6 +1694,35 @@
                                            Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" />
                             </StackPanel>
 
+                            <!-- ===== PORTWATCH LAB: padrão de teste 1440p → 4K ===== -->
+                            <ContentControl Style="{StaticResource HudCard}" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Rectangle Width="8" Height="2" Fill="{StaticResource CyanBrush}" VerticalAlignment="Center" />
+                                            <TextBlock Text="PORTWATCH LAB — PADRÃO DE TESTE (2560×1440 → 3840×2160)" Style="{StaticResource Caption}" Margin="6,0,0,0" />
+                                        </StackPanel>
+                                        <TextBlock x:Name="LabBadge" Grid.Column="1" Text="" FontFamily="Consolas" FontSize="10.5" FontWeight="Bold"
+                                                   Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                                    </Grid>
+                                    <TextBlock Margin="0,8,0,0" FontFamily="Segoe UI" FontSize="11.5" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                                               Text="Nota do PortWatch Lab = 30 pontos na escada até Playable + 70 pontos × (40% FPS médio ÷ 30, que soma até 30 fps · 40% fidelidade vs Xbox Series X, cheia a partir de 20 fps · 20% memória: 60% VRAM + 40% RAM, nota máxima até 8 GB / 16 GB). O formulário do Lab recusa testes fora do padrão: saída 4K, render 1440p (DLSS/FSR Qualidade, XeSS Ultra Qualidade ou upscaler do jogo em 67%), ray tracing ligado e nenhum Frame Generation. A evidência em 4K com a overlay F9 vale 4× mais que números digitados." />
+                                    <Border Background="{StaticResource BgBrush}" BorderBrush="{StaticResource BorderBrush2}" BorderThickness="1" CornerRadius="8" Padding="12,9" Margin="0,10,0,0">
+                                        <TextBlock x:Name="LabChecklistText" FontFamily="Consolas" FontSize="10.5" Foreground="{StaticResource TextBrush}" TextWrapping="Wrap" LineHeight="17" />
+                                    </Border>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Button x:Name="LabApplyButton" Style="{StaticResource PrimaryButton}" Content="Aplicar padrão do Lab" Width="196" Click="LabApply_Click" />
+                                        <Button x:Name="LabCopyReportButton" Style="{StaticResource GhostButton}" Content="Copiar resumo do teste" Margin="8,0,0,0" Click="LabCopyReport_Click" />
+                                        <Button x:Name="LabRefreshButton" Style="{StaticResource GhostButton}" Content="Reavaliar" Margin="8,0,0,0" Click="LabRefresh_Click" />
+                                    </StackPanel>
+                                    <TextBlock x:Name="LabStatusText" Text="" FontFamily="Consolas" FontSize="10.5" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                                </StackPanel>
+                            </ContentControl>
+
                             <Grid Margin="0,0,0,12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -1713,10 +1742,21 @@
                                             <ColumnDefinition Width="240" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="Preset DLSS" Style="{StaticResource RowLabel}" />
-                                            <TextBlock Text="Só vale para NVIDIA. 'Padrão' deixa o runtime escolher." Style="{StaticResource RowHint}" />
+                                            <TextBlock Text="Preset DLSS (Super Resolution)" Style="{StaticResource RowLabel}" />
+                                            <TextBlock Text="Só vale para NVIDIA. No runtime 0.9.2: J, K, L ou M (A–E foram removidos e voltam para 'Padrão', que escolhe K/M/L conforme o modo)." Style="{StaticResource RowHint}" TextWrapping="Wrap" />
                                         </StackPanel>
-                                        <ComboBox x:Name="DlssPresetCombo" Grid.Column="1"><ComboBoxItem Content="Padrão do runtime" Tag="default" /><ComboBoxItem Content="Preset M" Tag="M" /><ComboBoxItem Content="Preset L" Tag="L" /><ComboBoxItem Content="Preset K" Tag="K" /><ComboBoxItem Content="Preset J" Tag="J" /><ComboBoxItem Content="Preset E" Tag="E" /><ComboBoxItem Content="Preset D" Tag="D" /><ComboBoxItem Content="Preset C" Tag="C" /><ComboBoxItem Content="Preset B" Tag="B" /><ComboBoxItem Content="Preset A" Tag="A" /></ComboBox>
+                                        <ComboBox x:Name="DlssPresetCombo" Grid.Column="1"><ComboBoxItem Content="Padrão do runtime (auto)" Tag="default" /><ComboBoxItem Content="Preset J" Tag="J" /><ComboBoxItem Content="Preset K" Tag="K" /><ComboBoxItem Content="Preset L" Tag="L" /><ComboBoxItem Content="Preset M" Tag="M" /></ComboBox>
+                                    </Grid>
+                                    <Grid Margin="0,8,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="240" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="Preset DLSS Ray Reconstruction" Style="{StaticResource RowLabel}" />
+                                            <TextBlock Text="0.9.2+: separado do Super Resolution. 'Automático' pede F e cai para E em driver antigo; só tem efeito com Ray Reconstruction ligado em Gráficos." Style="{StaticResource RowHint}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                        <ComboBox x:Name="RrPresetCombo" Grid.Column="1"><ComboBoxItem Content="Automático (F → E em driver antigo)" Tag="default" /><ComboBoxItem Content="Preset F" Tag="f" /><ComboBoxItem Content="Preset E" Tag="e" /><ComboBoxItem Content="Preset D" Tag="d" /></ComboBox>
                                     </Grid>
                                     <Grid Margin="0,8,0,8">
                                         <Grid.ColumnDefinitions>

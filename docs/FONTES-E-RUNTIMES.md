@@ -24,6 +24,7 @@ de terceiros no build além do próprio SDK .NET.
 | `Services/UpdateService.cs` | Atualização automática do BRLauncher (release do GitHub `BRLauncher/BRLauncher` por padrão, ou manifesto/repo/URL) e do runtime (releases, SHA-256, backup) |
 | `Services/RuntimeTweaksService.cs` | Ajustes de compatibilidade: câmera 1ª pessoa, Kerosene F4/F12, Menyoo sem F9 e ReShade com HOME (`[INPUT] KeyOverlay=36,0,0,0`) |
 | `Services/ProfileMetrics.cs` | Índices estimados de qualidade (0–100) e FPS relativo dos 6 perfis para o gráfico comparativo |
+| `Services/PortWatchLabService.cs` | Padrão de teste do PortWatch Lab (1440p → 4K, RT, sem Frame Generation): checklist, aplicação com backup, perfil `07-PortWatch-Lab.ini` e relatório para o formulário do site |
 | `Controls/TelemetryChart.cs`, `Controls/ProfileQualityChart.cs` | Gráficos WPF puros de FPS ao vivo e de qualidade × FPS por perfil |
 | `Services/ThemeService.cs`, `Services/ColorPickerDialog.cs` | 8 temas neon, cor personalizada e especificação de cores do overlay F9/F10 |
 | `Services/LogReader.cs` | Leitura do log ao vivo: FPS, ms/frame, DLSS, NR e alertas do advisor |

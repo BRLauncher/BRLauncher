@@ -128,6 +128,30 @@ Regras adicionais:
   ativado conforme a tela.
 - O launcher salva backup do `settings.ini` antes de aplicar qualquer perfil.
 
+### Padrão PortWatch Lab (1440p → 4K, RT, sem Frame Generation)
+
+O ranking do [PortWatch Lab](https://portwatch-vi.xyz) usa testes no padrão:
+saída **3840×2160**, render em **2560×1440** (DLSS/FSR Qualidade, XeSS Ultra
+Qualidade ou upscaler do jogo em 67%), **ray tracing ligado** e **sem Frame
+Generation de nenhum tipo**. A nota é 30 pontos na escada até Playable +
+70 × (40% FPS médio ÷ 30, 40% fidelidade vs Xbox Series X — cheia a partir de
+20 fps — e 20% memória: 60% VRAM + 40% RAM, nota máxima até 8 GB / 16 GB).
+Evidência em 4K com overlay F9 pesa 2,5× e log de frame-time pesa 4× mais que
+números digitados; relatórios expiram em 14 dias.
+
+O cartão **PortWatch Lab — Padrão de teste** no topo de **Avançado**
+(`PortWatchLabService`) avalia a configuração atual (5 requisitos obrigatórios
++ 7 recomendados), aplica o padrão com backup do `settings.ini`
+(`upscaler=dlss`, `upscaler_mode=quality`, `scaling_mode=2/3`,
+`frame_generation=off`, `neural_rendering=off`, `frame_warp=off`,
+`ray_reconstruction=off`, `texture_detail=full`, efeitos e chaves de fidelidade
+no ultra, VRS off, chaves de distância/LOD removidas; no `config.json`:
+Series X, 3840×2160, RT `hardware`, VSync off, MFG-Unlocker off, aniso 16x,
+overlay F9 on) e gera o resumo para colar no formulário do site
+(`Dados\relatorio-portwatch-lab.txt`). O perfil de referência
+`Perfis\07-PortWatch-Lab.ini` é recriado a cada abertura junto com os 6 perfis
+rápidos.
+
 ### Limite de FPS e opções de lançamento
 
 Em **Gráficos** e **Avançado** (`Models/LauncherConfig.cs` → `GameRunner`):
@@ -140,7 +164,10 @@ Em **Gráficos** e **Avançado** (`Models/LauncherConfig.cs` → `GameRunner`):
 - `Console` → argumento `--console series-s|series-x`;
 - `SkipIntro` → `-skipToIIS`;
 - `StreamBudgetMb` / `CardBudgetMb` → `--stream-budget` / `--card-budget`;
-- `DlssPreset` → `LARP_DLSS_PRESET`; `DlssInt8` → `LARP_DLSS_INT8` +
+- `DlssPreset` → `LARP_DLSS_PRESET` (runtime 0.9.2: `J`, `K`, `L` ou `M`;
+  A–E removidos viram `default`); `RrPreset` → `LARP_RR_PRESET`
+  (`f`/`e`/`d`; padrão omite a variável e o runtime pede F, caindo para E em
+  driver antigo); `DlssInt8` → `LARP_DLSS_INT8` +
   `LARP_DLSS_INT8_DIR`; `MipBias` → `LARP_MIP_BIAS`; `SubrenderWorkers` →
   `LARP_SUBRENDER_WORKERS`;
 - `LazyPipelines` → `LARP_LAZY_PIPELINES`; `HidePipelineBanner` →

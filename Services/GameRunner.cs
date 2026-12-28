@@ -72,7 +72,7 @@ public static class GameRunner
         "LARP_RESOLUTION", "LARP_DATA_DIR", "LARP_CACHE_DIR", "LARP_GAME_DIR", "LARP_GAME_LANGUAGE", "LARP_LOG",
         "LARP_DLSS_PATH", "LARP_STREAMLINE_DIR", "LARP_FSR_PATH", "LARP_XESS_PATH", "LARP_SHADER_REPLACE",
         "LARP_FIRST_PERSON", "LARP_OVERLAY_THEME", "LARP_PANEL_POSITION", "LARP_OVERLAY_OPACITY", "LARP_MENU_SCALE",
-        "LARP_RR_RAW", "LARP_ANISO", "LARP_ANISO_16", "LARP_UW_MAP"
+        "LARP_RR_RAW", "LARP_RR_PRESET", "LARP_ANISO", "LARP_ANISO_16", "LARP_UW_MAP"
     };
 
     public static bool IsRunning => ProcessNames.Any(n =>
@@ -216,6 +216,8 @@ public static class GameRunner
         // ---- DLSS 5 ----
         if (!cfg.DlssPreset.Equals("default", StringComparison.OrdinalIgnoreCase))
             Set(psi, "LARP_DLSS_PRESET", cfg.DlssPreset);
+        // 0.9.2: preset próprio do DLSS Ray Reconstruction (só tem efeito com ray_reconstruction=on no settings.ini).
+        if (cfg.RrPreset is "f" or "e" or "d") Set(psi, "LARP_RR_PRESET", cfg.RrPreset);
         if (!cfg.DlssInt8.Equals("off", StringComparison.OrdinalIgnoreCase))
         {
             Set(psi, "LARP_DLSS_INT8", cfg.DlssInt8);

@@ -113,6 +113,7 @@ public partial class MainWindow : Window
 
         // mantém a pasta Perfis\ sempre igual aos perfis desta versão
         SettingsService.ExportProfileFiles(AppPaths.ProfilesDir);
+        PortWatchLabService.ExportLabProfile(AppPaths.ProfilesDir);
 
         ShowLastScan();
         RefreshStats();
@@ -353,6 +354,31 @@ public partial class MainWindow : Window
             log.AppendLine($"biblioteca-mods: {(mok ? "OK" : "FALHA")} ({mdetail})");
         }
         catch (Exception ex) { log.AppendLine("biblioteca-mods: ERRO " + ex.GetType().Name + ": " + ex.Message); }
+        try
+        {
+            var (lok, ldetail) = PortWatchLabService.SelfTest();
+            // LARP_RR_PRESET (0.9.2): sai com f/e/d e some no padrão; DLSS SR só aceita J/K/L/M (A–E voltam para default).
+            var probe = new LauncherConfig { RrPreset = "e", DlssPreset = "K" };
+            var psi = GameRunner.NewRuntimeStart(probe);
+            GameRunner.ApplyCommon(psi, probe);
+            var envOn = psi.Environment.TryGetValue("LARP_RR_PRESET", out var rrEnv) && rrEnv == "e" &&
+                        psi.Environment.TryGetValue("LARP_DLSS_PRESET", out var dpEnv) && dpEnv == "K";
+            probe.RrPreset = "default"; probe.DlssPreset = "default";
+            var psiOff = GameRunner.NewRuntimeStart(probe);
+            GameRunner.ApplyCommon(psiOff, probe);
+            var envOff = !psiOff.Environment.ContainsKey("LARP_RR_PRESET") && !psiOff.Environment.ContainsKey("LARP_DLSS_PRESET");
+            var sanitize = new LauncherConfig { DlssPreset = "e", RrPreset = "F" };
+            sanitize.Sanitize();
+            var sanitizeOk = sanitize.DlssPreset == "default" && sanitize.RrPreset == "f";
+            var combosOk = DlssPresetCombo != null && DlssPresetCombo.Items.Count == 5 && RrPresetCombo != null && RrPresetCombo.Items.Count == 4;
+            var uiOk = LabChecklistText != null && LabChecklistText.Text.Contains("Saída 3840×2160 (4K)", StringComparison.Ordinal) &&
+                       LabChecklistText.Text.Contains("Ray tracing ligado", StringComparison.Ordinal) &&
+                       LabBadge != null && LabBadge.Text.Contains("/5 obrigatórios", StringComparison.Ordinal);
+            var managedRr = GameRunner.ManagedVars.Contains("LARP_RR_PRESET");
+            var ok = lok && envOn && envOff && managedRr && sanitizeOk && combosOk && uiOk;
+            log.AppendLine($"lab-portwatch: {(ok ? "OK" : "FALHA")} ({ldetail}; LARP_RR_PRESET=e/ausente={envOn}/{envOff} protegido={managedRr}; presets A–E→default e RR F→f={sanitizeOk}; combos={combosOk}; ui={uiOk})");
+        }
+        catch (Exception ex) { log.AppendLine("lab-portwatch: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try { File.WriteAllText(Path.Combine(dir, "selftest.log"), log.ToString()); } catch { }
         Application.Current.Shutdown();
     }
@@ -3382,6 +3408,7 @@ private async Task PrepareLauncherUpdateAsync()
     private void LoadAdvancedIntoUi()
     {
         SelectTag(DlssPresetCombo, _cfg.DlssPreset);
+        SelectTag(RrPresetCombo, _cfg.RrPreset);
         SelectTag(DlssInt8Combo, _cfg.DlssInt8);
         SelectTag(SubrenderWorkersCombo, _cfg.SubrenderWorkers.ToString(System.Globalization.CultureInfo.InvariantCulture));
         SelectTag(PsInputCombo, _cfg.PsInput);
@@ -3409,6 +3436,7 @@ private async Task PrepareLauncherUpdateAsync()
         RawReflectionsSwitch.IsChecked = _cfg.RawReflections;
         SelectTag(AnisoFilterCombo, _cfg.AnisoFilter);
         UltrawidePlaneSwitch.IsChecked = _cfg.UltrawidePlane;
+        RefreshLabChecklist();
     }
 
     private void SaveAdvanced_Click(object sender, RoutedEventArgs e)
@@ -3416,6 +3444,7 @@ private async Task PrepareLauncherUpdateAsync()
         var task = TaskCenter.Begin("Salvar opções avançadas", "AVANÇADO");
         task.Report(30, "Validando e gravando opções LARP_* em Dados\\config.json...");
         _cfg.DlssPreset = SelectedTag(DlssPresetCombo) is { Length: > 0 } p ? p : "default";
+        _cfg.RrPreset = SelectedTag(RrPresetCombo) is { Length: > 0 } rr ? rr : "default";
         _cfg.DlssInt8 = SelectedTag(DlssInt8Combo) is { Length: > 0 } i ? i : "off";
         _cfg.SubrenderWorkers = int.TryParse(SelectedTag(SubrenderWorkersCombo), out var w) ? w : 0;
         _cfg.PsInput = SelectedTag(PsInputCombo) is { Length: > 0 } ps ? ps : "auto";
@@ -3458,7 +3487,7 @@ private async Task PrepareLauncherUpdateAsync()
         var task = TaskCenter.Begin("Restaurar opções avançadas padrão", "AVANÇADO");
         task.Report(35, "Gravando valores padrão do runtime em config.json...");
         var d = new LauncherConfig();
-        _cfg.DlssPreset = d.DlssPreset; _cfg.DlssInt8 = d.DlssInt8; _cfg.MipBias = null;
+        _cfg.DlssPreset = d.DlssPreset; _cfg.RrPreset = d.RrPreset; _cfg.DlssInt8 = d.DlssInt8; _cfg.MipBias = null;
         _cfg.SubrenderWorkers = 0; _cfg.LazyPipelines = false; _cfg.UseMfgUnlocker = true;
         _cfg.PerfOverlay = d.PerfOverlay; OverlayEnableSwitch.IsChecked = _cfg.PerfOverlay; _cfg.HidePipelineBanner = false; _cfg.GpuCrashDiagnostics = false;
         _cfg.WeatherFix = false; _cfg.RainFix = false; _cfg.SkipIntro = true;
@@ -3472,6 +3501,114 @@ private async Task PrepareLauncherUpdateAsync()
         AdvancedStatus.Text = "Padrões restaurados.";
         AdvancedStatus.Foreground = Warn;
         task.Complete("Padrões restaurados e salvos.");
+    }
+
+    // ============================================================
+    //  PortWatch Lab: padrão de teste (1440p → 4K, RT, sem FG)
+    // ============================================================
+    private void RefreshLabChecklist()
+    {
+        if (LabChecklistText == null || LabBadge == null || LabApplyButton == null) return;
+        var path = SettingsService.FindSettingsPath(_cfg.DataDir);
+        var hasIni = File.Exists(path);
+        var s = hasIni ? SettingsService.Load(path) : new GameSettings();
+        var eval = PortWatchLabService.Evaluate(_cfg, s, SystemInfo.RuntimeVersion(_cfg.RuntimeRoot),
+            PortWatchLabService.ReadScalingMode(path));
+
+        var sb = new System.Text.StringBuilder();
+        foreach (var c in eval.Checks)
+        {
+            var tag = c.Ok ? "[OK]" : c.Advisory ? "[REC]" : "[FALTA]";
+            sb.AppendLine($"{tag} {c.Label} — {c.Detail}");
+        }
+        LabChecklistText.Text = sb.ToString().TrimEnd();
+
+        LabBadge.Text = eval.Ready
+            ? $"PRONTO PARA O LAB · {eval.HardOk}/{eval.HardTotal} obrigatórios · {eval.AdvisoryOk}/{eval.AdvisoryTotal} recomendados"
+            : $"FALTAM REQUISITOS · {eval.HardOk}/{eval.HardTotal} obrigatórios · {eval.AdvisoryOk}/{eval.AdvisoryTotal} recomendados";
+        LabBadge.Foreground = eval.Ready ? Good : Warn;
+        LabApplyButton.IsEnabled = hasIni;
+        if (!hasIni && string.IsNullOrEmpty(LabStatusText.Text))
+        {
+            LabStatusText.Text = "settings.ini ainda não existe — abra o jogo uma vez pelo BRLauncher para o runtime criá-lo; depois aplique o padrão do Lab.";
+            LabStatusText.Foreground = Warn;
+        }
+    }
+
+    private void LabApply_Click(object sender, RoutedEventArgs e)
+    {
+        var path = SettingsService.FindSettingsPath(_cfg.DataDir);
+        var task = TaskCenter.Begin("Aplicar padrão do PortWatch Lab", "AVANÇADO");
+        task.Report(25, "Fazendo backup do settings.ini e gravando o padrão do Lab (4K, DLSS Qualidade, RT, sem Frame Generation)...");
+        var res = PortWatchLabService.ApplyStandard(_cfg, path);
+        if (!res.Ok)
+        {
+            LabStatusText.Text = res.Message;
+            LabStatusText.Foreground = Bad;
+            task.Fail(res.Message);
+            return;
+        }
+
+        task.Report(65, "Salvando as opções de lançamento em Dados\\config.json...");
+        _cfg.Save();
+        task.Report(85, "Atualizando Gráficos, Início e a conferência do Lab...");
+        LoadConfigIntoUi();
+        LoadGraphicsIntoUi();
+        RefreshHero();
+        RefreshLabChecklist();
+
+        var msg = res.Message + (GameRunner.IsRunning
+            ? " · reinicie o jogo para aplicar."
+            : " · abra o jogo pelo BRLauncher e siga a checklist.");
+        LabStatusText.Text = msg;
+        LabStatusText.Foreground = Good;
+        task.Complete(msg);
+    }
+
+    private async void LabCopyReport_Click(object sender, RoutedEventArgs e)
+    {
+        var task = TaskCenter.Begin("Gerar resumo do teste do Lab", "AVANÇADO");
+        task.Report(20, "Lendo settings.ini, runtime e hardware...");
+        var path = SettingsService.FindSettingsPath(_cfg.DataDir);
+        var s = File.Exists(path) ? SettingsService.Load(path) : new GameSettings();
+        var rtVer = SystemInfo.RuntimeVersion(_cfg.RuntimeRoot);
+        var eval = PortWatchLabService.Evaluate(_cfg, s, rtVer, PortWatchLabService.ReadScalingMode(path));
+
+        task.Report(50, "Lendo hardware (GPU, CPU, RAM, tela)...");
+        HardwareProfile? hw = null;
+        try { hw = await Task.Run(() => HardwareScanner.Scan(_cfg.RuntimeRoot)); } catch { }
+
+        var text = PortWatchLabService.BuildReport(_cfg, s, eval, hw, rtVer, DateTime.Now);
+        var saved = PortWatchLabService.WriteReport(text);
+
+        var copied = false;
+        for (int attempt = 0; attempt < 3 && !copied; attempt++)
+        {
+            try { Clipboard.SetText(text); copied = true; }
+            catch { await Task.Delay(120); }
+        }
+
+        var lines = text.Split('\n').Length;
+        var parts = new List<string>
+        {
+            copied ? "Resumo copiado para a área de transferência" : "Não foi possível copiar para a área de transferência"
+        };
+        if (saved != null) parts.Add($"salvo em Dados\\{Path.GetFileName(saved)}");
+        var msg = string.Join(" · ", parts) + $" ({lines} linhas · {eval.HardOk}/{eval.HardTotal} obrigatórios · {eval.AdvisoryOk}/{eval.AdvisoryTotal} recomendados).";
+        LabStatusText.Text = msg;
+        LabStatusText.Foreground = copied || saved != null ? Good : Warn;
+        if (copied || saved != null) task.Complete(msg);
+        else task.Fail(msg);
+    }
+
+    private void LabRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        RefreshLabChecklist();
+        if (File.Exists(SettingsService.FindSettingsPath(_cfg.DataDir)))
+        {
+            LabStatusText.Text = $"Checklist reavaliada às {DateTime.Now:HH:mm:ss}.";
+            LabStatusText.Foreground = Muted;
+        }
     }
 
     private static long? ParseLongBox(TextBox box) =>

@@ -105,6 +105,7 @@ o perfil recomendado; a página **Gráficos** permite sobrescrever as opções.
 | `UpdateService` | Release do BRLauncher (GitHub `BRLauncher/BRLauncher` por padrão, ou manifesto/URL) e do runtime; SHA-256, extração segura, staging, aplicação e log |
 | `RuntimeTweaksService` | `first_person=off`, Kerosene F4/F12, Menyoo `detached_cam_hotkey=NONE`, ReShade `[INPUT] KeyOverlay=36,0,0,0` (HOME), backups |
 | `ProfileMetrics` | Índices estimados de qualidade (0–100) e FPS relativo (Desempenho = 1,00×) dos 6 perfis |
+| `PortWatchLabService` | Padrão do PortWatch Lab (1440p → 4K, RT, sem Frame Generation): checklist, `ApplyStandard` (backup + `settings.ini` + `config.json`), `BuildLabIniText` (`Perfis\07-PortWatch-Lab.ini`), `BuildReport`/`WriteReport` (`Dados\relatorio-portwatch-lab.txt`) e `SelfTest` |
 | `TelemetryChart` / `ProfileQualityChart` (`Controls\`) | Gráficos WPF puros (linha/área de FPS e barras qualidade × FPS) nas cores do launcher |
 | `ModsService` | Lista/ativa/desativa mods, integridade SHA-256 e perfis de mods |
 | `ModsLibraryService` | Importa fontes/prontos, compila com `build.bat`/MSVC e gera `.zip`/manifesto |
@@ -146,9 +147,12 @@ o perfil recomendado; a página **Gráficos** permite sobrescrever as opções.
 - `LARP_GAME_DIR`, `LARP_GAME_LANGUAGE`, `LARP_RESOLUTION`, `LARP_FRAME_RATE`,
   `LARP_ULTRAWIDE`, `LARP_RT`, `LARP_VSYNC`, `LARP_NO_TEARING`,
   `LARP_ASYNC_COMPUTE`, `LARP_FIRST_PERSON`.
-- `LARP_DLSS_PRESET`, `LARP_DLSS_INT8`, `LARP_DLSS_INT8_DIR`, `LARP_MIP_BIAS`,
-  `LARP_SUBRENDER_WORKERS`, `LARP_DLSS_PATH`, `LARP_STREAMLINE_DIR`,
-  `LARP_FSR_PATH`, `LARP_XESS_PATH`, `LARP_SHADER_REPLACE`.
+- `LARP_DLSS_PRESET` (no runtime 0.9.2: `J`, `K`, `L` ou `M`; A–E foram
+  removidos e caem no padrão automático), `LARP_RR_PRESET` (`f`/`e`/`d`;
+  padrão = F com queda para E em driver antigo; só vale com
+  `ray_reconstruction=on`), `LARP_DLSS_INT8`, `LARP_DLSS_INT8_DIR`,
+  `LARP_MIP_BIAS`, `LARP_SUBRENDER_WORKERS`, `LARP_DLSS_PATH`,
+  `LARP_STREAMLINE_DIR`, `LARP_FSR_PATH`, `LARP_XESS_PATH`, `LARP_SHADER_REPLACE`.
 - `LARP_LAZY_PIPELINES`, `LARP_HIDE_PIPELINE_BANNER`, `LARP_WEATHER_FIX`,
   `LARP_RAIN_FIX`, `LARP_D3D12_DRED`, `LARP_KEPT_MIPS_MB`,
   `LARP_DSTORAGE_CACHE_GB`, `LARP_MFG_UNLOCKER`.
@@ -216,7 +220,11 @@ botões e menus do Início, tweaks de câmera/Kerosene/Menyoo e ReShade em HOME,
 marca/ícone/título/cores do overlay, gráficos de telemetria (prévia
 demonstrativa e índices dos 6 perfis), variáveis gráficas do runtime 0.9.x
 (`LARP_RR_RAW`, `LARP_ANISO` em `off`/`2x`/`4x`/`8x`/`16x`, `LARP_ANISO_16`,
-`LARP_UW_MAP`, `LARP_RAIN_FIX`), junção build+`early_xmas` e biblioteca de mods.
+`LARP_UW_MAP`, `LARP_RAIN_FIX`), junção build+`early_xmas`, biblioteca de mods,
+os presets de DLSS/Ray Reconstruction (`LARP_RR_PRESET`, sanitização de
+`DlssPreset`/`RrPreset`) e o padrão PortWatch Lab (linha `lab-portwatch`:
+checklist, `07-PortWatch-Lab.ini`, relatório e reescrita de um `settings.ini`
+temporário partindo do perfil Hardcore).
 O resultado é gravado em `Dados\selftest.log`; todas as linhas devem terminar
 em `OK`.
 

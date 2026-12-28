@@ -3,7 +3,49 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 o projeto segue versionamento semântico (`MAJOR.MINOR.PATCH`).
 
-## [1.11.0] — 2026-12-27
+## [1.12.0] - 2026-12-28
+
+### Adicionado
+- **Modo PortWatch Lab (`Services\PortWatchLabService.cs`)**: padrão de teste do
+  ranking [PortWatch Lab](https://portwatch-vi.xyz) (1440p → 4K, RT ligado, sem
+  Frame Generation) dentro do BRLauncher:
+  - **Cartão no topo da página Avançado** com checklist ao vivo (5 requisitos
+    obrigatórios + 7 recomendados), selo `PRONTO PARA O LAB` / `FALTAM
+    REQUISITOS` e botões **Aplicar padrão do Lab**, **Copiar resumo do teste** e
+    **Reavaliar**;
+  - **Aplicar padrão do Lab**: grava `settings.ini` (DLSS Qualidade, render
+    2560×1440 em saída 4K, `frame_generation=off`, DLSS 5/Frame Warp/RT
+    reconstruction off, texturas completas, efeitos e chaves de fidelidade no
+    ultra, VRS off, Async Compute on, reflexões d'água 2048×1024, `scaling_mode=2/3`
+    e remoção das chaves de distância/LOD dos perfis econômicos) e o lançamento
+    no `config.json` (Series X, 3840×2160, RT hardware, VSync off, tearing
+    permitido, MFG-Unlocker off, aniso 16x, overlay F9 on), com backup do
+    `settings.ini` em `Backups\`;
+  - **Copiar resumo do teste**: gera o relatório de texto (runtime, hardware,
+    configuração, checklist, campos do formulário do Lab e fórmula da nota),
+    copia para a área de transferência e salva em
+    `Dados\relatorio-portwatch-lab.txt`;
+  - **Perfil de referência `Perfis\07-PortWatch-Lab.ini`**, recriado a cada
+    abertura ao lado dos 6 perfis rápidos;
+  - Linha `lab-portwatch` no `--selftest`: confere a checklist (aceita DLSS/FSR
+    Qualidade, XeSS Ultra Qualidade e upscaler do jogo em 2/3; recusa FG 2x,
+    MFG-Unlocker, 1440p, RT off, DLSS Desempenho e runtime 0.9.1), o perfil
+    `07-PortWatch-Lab.ini`, o relatório e a reescrita de um `settings.ini` no
+    estado do Hardcore para o padrão do Lab (em arquivo temporário; não altera o
+    seu `settings.ini`).
+- **Preset DLSS Ray Reconstruction (`LARP_RR_PRESET`, runtime 0.9.2+)**: novo
+  combo em Avançado → DLSS 5 e Frame Generation (`Automático` = F → E em driver
+  antigo, F, E ou D), gravado em `RrPreset` no `config.json`; só tem efeito com
+  Ray Reconstruction ligado em Gráficos.
+
+### Alterado
+- **Presets DLSS Super Resolution no runtime 0.9.2**: o combo agora oferece
+  apenas Padrão (auto), J, K, L e M; A–E foram removidos do DLSS SR na 0.9.2 e
+  configs antigos com A–E são convertidos para Padrão. `LARP_RR_PRESET` entrou
+  na lista de variáveis protegidas (`GameRunner.ManagedVars`).
+- Versão do launcher e documentação atualizadas para 1.12.0.
+
+## [1.11.0] - 2026-12-27
 
 ### Alterado
 - **Motor do BRLauncher atualizado para a base 0.9.2** (`BRLauncherGame.exe`, sem nome antigo
