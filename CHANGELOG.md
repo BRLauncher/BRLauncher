@@ -3,6 +3,61 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 o projeto segue versionamento semântico (`MAJOR.MINOR.PATCH`).
 
+## [1.13.0] - 2026-12-29
+
+### Alterado
+- **Nova interface “Studio Minimal” (Opção C), só visual — motor e runtime
+  intactos**: o launcher troca o visual neon/synthwave por uma interface plana
+  em grafite + ciano elétrico:
+  - **Paleta e estilos (`Theme\Styles.xaml`)**: fundo `#101114`, barra lateral
+    `#0C0D10` (210 px, borda `#1E2026`), superfícies e cartões `#14161B` com
+    borda `#22252D`, textos `#E8E9ED`/`#F4F5F7`, secundários `#7D828F`/`#676C79`,
+    destaque ciano `#22D3EE`, sucesso `#3DD68C`, alerta `#FFB454`, erro
+    `#FF5D7E`, raio 9–12 px, fonte Segoe UI Variable (Orbitron só no selo “VI”).
+    Sem brilhos, scanlines, molduras HUD ou inclinação 3D; o botão primário usa
+    texto escuro (`#06171C`) sobre o ciano e se adapta a qualquer cor de destaque.
+  - **Barra lateral**: marca BR Launcher + VI, grupos PRINCIPAL / JOGO / SISTEMA,
+    item ativo `#17191F` com barra ciano de 2 px à esquerda, rodapé com links
+    (Site do launcher, Ajude nosso projeto) e status do sistema.
+  - **Barra superior**: título da página + subtítulo (`PageSubtitle`), pill do
+    jogo, indicador Online, relógio (`HudClock`) e botões da janela.
+  - **Início**: herói com banner (`Assets\GtaVI\banner-home-studio.png`), selo
+    `BRLauncher · Xbox Series S`, resolução, título “VI Vice City”, chips de
+    configuração e aviso de VRAM; painel “Pronto para jogar” com JOGAR (menu
+    Jogar agora / Carregar shaders e jogar), Atualizar, Carregar shaders e
+    perfil ativo; quatro cartões de métricas (FPS AGORA com sparkline, VRAM DA
+    GPU, MEMÓRIA (COMMIT), RUNTIME) com barras finas e valores divididos; cartão
+    PERFIS RÁPIDOS (grade 2×3, selo de resolução compacto, faixa
+    `MODELO DLSS 5 · NR`); cartão VERIFICAÇÕES com 6 linhas de pontos e rodapé
+    “Última verificação · hh:mm / Tudo pronto”.
+  - **Demais páginas**: removidos os fundos de página com imagem, brilhos e
+    inclinação 3D; cartões, campos, combos, switches, listas e botões seguem a
+    mesma paleta; novas CheckBoxes e botões desabilitados legíveis; listas de
+    Runtimes e Tarefas e o seletor de cor sem as cores antigas.
+  - **Gráficos (`Controls\TelemetryChart.cs`, `ProfileQualityChart.cs`,
+    `Services\ProfileMetrics.cs`)**: cores atualizadas para a paleta Studio
+    Minimal (ciano `#22D3EE`, perfis `#FF4FA3`/`#22D3EE`/`#9B7BFF`/`#3DD68C`/
+    `#FFB454`/`#FF5D7E`, grade `#22252D`, textos `#F4F5F7`/`#7D828F`).
+  - **Temas (`Services\ThemeService.cs`)**: tema padrão agora é
+    **Studio Minimal (padrão)** `#22D3EE`; os 8 presets foram renomeados e
+    recoloridos (Studio Minimal, Verde, Ciano, Azul, Roxo, Laranja, Vermelho,
+    Lima). Temas personalizados salvos continuam valendo (o destaque escolhido
+    pelo usuário é reaplicado sobre a nova paleta).
+  - **Intro**: a abertura ficou plana (barra ciano + logotipo VI + status
+    “CARREGANDO O RUNTIME BRLAUNCHER · 1.8”), sem cena 3D/tilt.
+- **Autoteste (`--selftest`)**: o teste `inicio` valida o layout do cartão de
+  ações (JOGAR maior que os botões secundários, Atualizar e Carregar shaders
+  lado a lado e do mesmo tamanho, Parar oculto em repouso) e a abertura/fechamento
+  dos menus Jogar e Carregar shaders; o `overlay` continua conferindo as cores
+  do tema (fundo `#05030f`, destaque do preset) e a marca BR LAUNCHER.
+
+### Corrigido
+- **Autoteste de telemetria (`telemetria`)**: a curva de demonstração da prévia
+  não é mais apagada quando as sondas do PC Setup iniciam o runtime por alguns
+  instantes durante o `--selftest`; a linha volta a ficar `telemetria: OK` com
+  as 60 amostras, os 6 perfis e os indicadores conferidos.
+- Versão do launcher e documentação atualizadas para 1.13.0.
+
 ## [1.12.0] - 2026-12-28
 
 ### Adicionado

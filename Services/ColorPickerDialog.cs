@@ -42,8 +42,8 @@ public sealed class ColorPickerDialog : Window
 
         var root = new Border
         {
-            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x0B, 0x07, 0x20)),
-            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2A, 0x20, 0x60)),
+            Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x14, 0x16, 0x1B)),
+            BorderBrush = new SolidColorBrush(System.Windows.Media.Color.FromRgb(0x2A, 0x2D, 0x36)),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(12),
             Padding = new Thickness(18)
@@ -150,7 +150,7 @@ public sealed class ColorPickerDialog : Window
             Margin = new Thickness(10, 0, 0, 0),
             MaxLength = 9,
             VerticalContentAlignment = VerticalAlignment.Center,
-            FontFamily = new FontFamily("Consolas")
+            FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI")
         };
         _hexBox.TextChanged += HexChanged;
         Grid.SetColumn(_preview, 0);

@@ -5,7 +5,7 @@ using Gta6Launcher.Models;
 namespace Gta6Launcher.Services;
 
 /// <summary>
-/// Aplica temas de cor no BRLauncher. O tema padrão reproduz exatamente o visual Vice City atual.
+/// Aplica temas de cor no BRLauncher. O tema padrão (Studio Minimal) usa grafite + ciano elétrico.
 /// Os pincéis são referenciados por DynamicResource, então trocar a entrada em Application.Resources
 /// atualiza o launcher inteiro sem reconstruir layout nem mudar o design.
 /// </summary>
@@ -17,22 +17,22 @@ public static class ThemeService
 
     public static readonly ThemePreset[] Presets =
     [
-        new("default", "Vice City (padrão)", "Rosa neon + laranja, o visual original do BRLauncher.",
-            C("#FF2E9A"), C("#FF9CCB"), C("#FF8A3D"), C("#FF6CC4"), C("#FF2E9A")),
-        new("green",   "Verde Neon",          "Verde neon estilo terminal / cyber.",
-            C("#39FF88"), C("#A8FFD0"), C("#A6FF3D"), C("#8CFFB8"), C("#39FF88")),
-        new("cyan",    "Ciano Neon",          "Ciano elétrico + azul.",
+        new("default", "Studio Minimal (padrão)", "Grafite + ciano elétrico, o visual padrão do BRLauncher.",
+            C("#22D3EE"), C("#8BE9F7"), C("#38BDF8"), C("#67E8F9"), C("#22D3EE")),
+        new("green",   "Verde",              "Verde estilo terminal executivo.",
+            C("#3DD68C"), C("#A8F5D0"), C("#22D3EE"), C("#8CEBC0"), C("#3DD68C")),
+        new("cyan",    "Ciano",              "Ciano elétrico + azul.",
             C("#00E5FF"), C("#9CF3FF"), C("#4D8DFF"), C("#6DEEFF"), C("#00E5FF")),
-        new("blue",    "Azul Neon",           "Azul vibrante + violeta.",
-            C("#4D8DFF"), C("#AFC8FF"), C("#8A5CFF"), C("#7FAEFF"), C("#4D8DFF")),
-        new("purple",  "Roxo Neon",           "Roxo / violeta neon + rosa.",
-            C("#B06CFF"), C("#D8B8FF"), C("#FF2E9A"), C("#C492FF"), C("#B06CFF")),
-        new("orange",  "Laranja Neon",        "Laranja quente + amarelo.",
-            C("#FF8A3D"), C("#FFC89A"), C("#FFD166"), C("#FFAD70"), C("#FF8A3D")),
-        new("red",     "Vermelho Neon",       "Vermelho intenso + rosa.",
-            C("#FF4D6D"), C("#FFB0C0"), C("#FF2E9A"), C("#FF7A93"), C("#FF4D6D")),
-        new("lime",    "Lima Neon",           "Verde-lima brilhante + verde.",
-            C("#B8FF3C"), C("#E6FFAD"), C("#39FF88"), C("#CEFF7A"), C("#B8FF3C")),
+        new("blue",    "Azul",               "Azul vibrante + índigo.",
+            C("#4D8DFF"), C("#AFC8FF"), C("#6D7CFF"), C("#7FAEFF"), C("#4D8DFF")),
+        new("purple",  "Roxo",               "Violeta + magenta.",
+            C("#9B7BFF"), C("#D8B8FF"), C("#FF4FA3"), C("#C492FF"), C("#9B7BFF")),
+        new("orange",  "Laranja",            "Laranja quente + âmbar.",
+            C("#FF8A3D"), C("#FFC89A"), C("#FFB454"), C("#FFAD70"), C("#FF8A3D")),
+        new("red",     "Vermelho",           "Vermelho + rosa.",
+            C("#FF5D7E"), C("#FFB0C0"), C("#FF4FA3"), C("#FF7A93"), C("#FF5D7E")),
+        new("lime",    "Lima",               "Verde-lima + verde.",
+            C("#B8FF3C"), C("#E6FFAD"), C("#3DD68C"), C("#CEFF7A"), C("#B8FF3C")),
     ];
 
     public static ThemePreset Default => Presets[0];
@@ -131,30 +131,32 @@ public static class ThemeService
         SetBrushColor("AccentBrush", accent);
         SetBrushColor("AccentSoftBrush", soft);
         SetBrushColor("PinkBrush", accent);
+        // Texto sobre o acento (botão JOGAR etc.): escuro em acentos claros, claro em acentos escuros.
+        var luma = 0.2126 * accent.R + 0.7152 * accent.G + 0.0722 * accent.B;
+        SetBrushColor("AccentFgBrush", luma > 150 ? C("#06171C") : C("#F4F5F7"));
 
         SetGradient("AccentGradient", accent, gradEnd);
         SetGradient("AccentGradientSoft", gradSoftStart, accent);
 
         if (isDefault)
         {
-            SetGradientStops("LogoGradient", C("#FF7BC8"), C("#FF2E9A"), C("#FF8A3D"), C("#FFE08A"));
-            SetGradientStops("HudBorderGradient", C("#8800E5FF"), C("#668A5CFF"), C("#88FF2E9A"));
-            SetGradientStops("HeroBg", C("#2A0C4A"), C("#33103F"), C("#120B2E"));
-            SetGradientStops("SidebarBg", C("#110A2C"), C("#070414"));
-            SetGradientStops("NavActiveBg", C("#42FF2E9A"), C("#10FF2E9A"), C("#00FF2E9A"));
+            SetGradientStops("LogoGradient", C("#7FE7F7"), C("#22D3EE"), C("#38BDF8"), C("#0FA8C4"));
+            SetGradientStops("HudBorderGradient", C("#22252D"), C("#22252D"), C("#22252D"));
+            SetGradientStops("HeroBg", C("#16181D"), C("#14161B"), C("#101114"));
+            SetGradientStops("SidebarBg", C("#0C0D10"), C("#0C0D10"));
+            SetGradientStops("NavActiveBg", C("#17191F"), C("#17191F"), C("#17191F"));
         }
         else
         {
             SetGradientStops("LogoGradient",
-                Blend(accent, Colors.White, 0.55), accent, gradEnd, Blend(soft, C("#FFE08A"), 0.35));
+                Blend(accent, Colors.White, 0.55), accent, gradEnd, Blend(accent, C("#0FA8C4"), 0.4));
             SetGradientStops("HudBorderGradient",
-                C("#8800E5FF"), WithAlpha(Blend(accent, C("#8A5CFF"), 0.5), 0x66), WithAlpha(accent, 0x88));
+                C("#22252D"), C("#22252D"), C("#22252D"));
             SetGradientStops("HeroBg",
-                Blend(accent, C("#05030F"), 0.78), Blend(accent, C("#120B2E"), 0.72), C("#120B2E"));
+                Blend(accent, C("#16181D"), 0.88), Blend(accent, C("#14161B"), 0.90), C("#101114"));
             SetGradientStops("SidebarBg",
-                Blend(accent, C("#070414"), 0.86), C("#070414"));
-            SetGradientStops("NavActiveBg",
-                WithAlpha(accent, 0x42), WithAlpha(accent, 0x10), WithAlpha(accent, 0x00));
+                Blend(accent, C("#0C0D10"), 0.94), C("#0C0D10"));
+            SetGradientStops("NavActiveBg", C("#17191F"), C("#17191F"), C("#17191F"));
         }
     }
 

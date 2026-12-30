@@ -110,12 +110,12 @@ o perfil recomendado; a página **Gráficos** permite sobrescrever as opções.
 | `ModsService` | Lista/ativa/desativa mods, integridade SHA-256 e perfis de mods |
 | `ModsLibraryService` | Importa fontes/prontos, compila com `build.bat`/MSVC e gera `.zip`/manifesto |
 | `GitHubModInstallService*.cs` | Resolve URL GitHub, baixa release/arquivo, valida e instala mods com backup |
-| `ThemeService` / `ColorPickerDialog` | 8 presets, cor personalizada e especificação do overlay |
+| `ThemeService` / `ColorPickerDialog` | 8 presets (padrão Studio Minimal `#22D3EE`), cor personalizada, `AccentFgBrush` por luminância e especificação do overlay |
 | `LogReader` | Tail e parser de FPS/frame time/DLSS/NR/alertas de `%APPDATA%\BRLauncher\logs\launcher.log` |
 | `WheelBridgeService` / `WheelInputService` | Detecção do Wheel Bridge e leitura de rotação/pedais do HORI Force |
 | `LegacyMigrationService` | Migração de `Runtime\VODKA`, `%APPDATA%\app.skuza.vodka` e `%LOCALAPPDATA%\VODKA` |
 | `MemoryOptimizer` | Libera memória ociosa apenas do próprio launcher |
-| `SystemInfo`, `TaskCenter`, `Fx`, `SynthScene` | Informações do sistema, tarefas ao vivo e efeitos visuais |
+| `SystemInfo`, `TaskCenter`, `Fx` | Informações do sistema, tarefas ao vivo e transição de página (`Fx.PlayEnter`); `SynthScene` é legado da interface anterior |
 | `SettingsService`, `IniFile` | Perfis do `settings.ini`, leitura/escrita preservando formato |
 
 ## 5. Fluxo de iniciar o jogo

@@ -92,8 +92,8 @@ advisor. Nenhum dado sai do PC.
 ### Gráficos de FPS e de perfis (cores do launcher)
 
 Em **PC Setup → Telemetria** (`MainWindow.xaml`, `Controls\`) há dois gráficos
-desenhados nativamente em WPF, sem bibliotecas externas, na paleta neon do
-launcher:
+desenhados nativamente em WPF, sem bibliotecas externas, na paleta Studio
+Minimal (grafite + ciano elétrico) do launcher:
 
 - **FPS EM TEMPO REAL** (`TelemetryChart`): FPS atual, média, mínimo, máximo e
   frame time + curva ao vivo com janela de 60 s, preenchimento em gradiente
@@ -232,9 +232,16 @@ Checklist completo, fluxo de verificação e solução de problemas em
 
 ## Recursos
 
-- **Início**: botão JOGAR com seleção (Jogar agora ou Carregar shaders e jogar
-  nos modos Rápido, Balanceado e Completo), botões Atualizar e Carregar shaders,
-  card de FPS ao vivo, perfis rápidos, status do jogo e tarefas.
+- **Início**: herói com banner e configuração ativa, painel “Pronto para jogar”
+  com JOGAR (seleção: Jogar agora ou Carregar shaders e jogar nos modos Rápido,
+  Balanceado e Completo), Atualizar e Carregar shaders, cartões de métricas (FPS
+  AGORA com sparkline, VRAM DA GPU, MEMÓRIA (COMMIT) e RUNTIME), perfis rápidos
+  (grade 2×3 + faixa `MODELO DLSS 5 · NR`) e verificações do sistema.
+- **Interface Studio Minimal (1.13.0)**: barra lateral de 210 px com grupos
+  PRINCIPAL / JOGO / SISTEMA, barra superior com título/subtítulo, pill do jogo,
+  Online e relógio; cartões planos `#14161B` com borda `#22252D`, destaque ciano
+  `#22D3EE`, sucesso `#3DD68C` e fonte Segoe UI Variable (Orbitron só no selo
+  “VI”). Sem brilhos, scanlines, molduras HUD ou inclinação 3D.
 - **Gráficos**: resolução, limite de FPS, VSync, tearing, RT, Async Compute,
   DLSS (preset, INT8, MIP bias, workers), consoles Xbox Series S/X e perfis.
 - **PC Setup**: verificações de GPU/VRAM, pagefile, HAGS, perfil de shader
@@ -258,8 +265,11 @@ Checklist completo, fluxo de verificação e solução de problemas em
   tarefas.
 - **Volante HORI Force**: rotação, telemetria e barras de acelerador/freio
   (somente leitura; `WheelBridge.ini` não é alterado).
-- **Temas**: 8 presets neon + cor personalizada (seletor de cor), com
-  sincronização do overlay F9/F10 e destaque no launcher.
+- **Temas**: 8 presets de cor (Studio Minimal, Verde, Ciano, Azul, Roxo,
+  Laranja, Vermelho e Lima) + cor personalizada (seletor de cor), com
+  sincronização do overlay F9/F10 e destaque no launcher. O visual padrão
+  **Studio Minimal** (1.13.0) é plano, em grafite `#101114` + ciano `#22D3EE`;
+  temas personalizados salvos continuam valendo.
 - **Tarefas**: progresso em tempo real de todas as operações.
 - **Links rápidos**: no rodapé da barra lateral, botões para o site do
   launcher (`br-launcher-boost.base44.app`) e para apoiar o projeto pelo
@@ -425,7 +435,7 @@ BRLauncher/
   Controls\
     TelemetryChart.cs       gráfico de linha/área de FPS (WPF puro, cores do tema)
     ProfileQualityChart.cs  gráfico de barras qualidade × FPS por perfil
-  Theme\Styles.xaml         estilos, cores neon e animações
+  Theme\Styles.xaml         estilos e tokens da paleta Studio Minimal (grafite + ciano)
   Assets\                   imagens de fundo/banners e ícone (usados na interface)
   Assets\Referencias\       imagens de referência visual (não compiladas no exe)
   Fonts\                    Orbitron (SIL OFL 1.1) + licença

@@ -100,11 +100,11 @@ public sealed class TelemetryChart : FrameworkElement
         set => SetValue(EmptyTextProperty, value);
     }
 
-    private static readonly Typeface Mono = new(new FontFamily("Consolas"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-    private static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(0x8F, 0x88, 0xBE)));
-    private static readonly Brush Grid = Freeze(new SolidColorBrush(Color.FromArgb(0x55, 0x2A, 0x20, 0x60)));
-    private static readonly Brush GridSoft = Freeze(new SolidColorBrush(Color.FromArgb(0x26, 0x2A, 0x20, 0x60)));
-    private static readonly Brush Warn = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xD1, 0x66)));
+    private static readonly Typeface Mono = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
+    private static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(0x7D, 0x82, 0x8F)));
+    private static readonly Brush Grid = Freeze(new SolidColorBrush(Color.FromArgb(0x44, 0x22, 0x25, 0x2D)));
+    private static readonly Brush GridSoft = Freeze(new SolidColorBrush(Color.FromArgb(0x22, 0x22, 0x25, 0x2D)));
+    private static readonly Brush Warn = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xB4, 0x54)));
 
     private static Brush Freeze(Brush b)
     {
@@ -119,7 +119,7 @@ public sealed class TelemetryChart : FrameworkElement
         if (w <= 2 || h <= 2) return;
 
         var strokeBrush = Stroke ?? Brushes.Cyan;
-        var color = strokeBrush is SolidColorBrush scb ? scb.Color : Color.FromRgb(0x00, 0xE5, 0xFF);
+        var color = strokeBrush is SolidColorBrush scb ? scb.Color : Color.FromRgb(0x22, 0xD3, 0xEE);
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var dpiScale = dpi <= 0 ? 1.0 : dpi;
 

@@ -371,8 +371,10 @@ A abertura agora exibe uma intro curta inspirada na estética neon/synthwave
 de Vice City: logo VI, brilho rosa/azul, horizonte com linhas de neon,
 status do Neural Runtime e transição suave para a interface principal.
 A cena 3D do herói, o piso neon, o sol listrado e os cartões com tilt 3D
-foram mantidos. A intro desaparece sozinha após alguns segundos e não
-interfere no jogo nem no desempenho durante a partida.
+foram mantidos até a 1.12.0. A intro desaparece sozinha após alguns segundos
+e não interfere no jogo nem no desempenho durante a partida.
+(Desde a 1.13.0 a abertura é plana — ver "INTERFACE STUDIO MINIMAL" no fim
+deste arquivo.)
 
 
 ----------------------------------------------------------------
@@ -703,14 +705,17 @@ GRÁFICOS NAS CORES DO LAUNCHER
   - PC Setup → QUALIDADE × FPS POR PERFIL: barras agrupadas dos 6 perfis rápidos.
     A barra colorida (cor do perfil) é o índice de qualidade 0–100; a barra
     ciano é o FPS relativo com Desempenho = 1,00×. O perfil ativo fica
-    destacado com contorno rosa e selo ATIVO.
+    destacado com contorno ciano e selo ATIVO (na 1.10 era rosa; desde a 1.13.0
+    os gráficos usam a paleta Studio Minimal).
    Importante: são estimativas comparativas (resolução interna/NR, presets de
     efeitos e custo do Neural Rendering), não FPS medido no jogo. O FPS real é
     o do gráfico ao vivo.
   - Desenhados em WPF puro (Controls\TelemetryChart.cs e
-    Controls\ProfileQualityChart.cs), sem bibliotecas externas, usando a paleta
-    do launcher (fundo #05030F, rosa #FF2E9A, ciano #00E5FF, roxo #8A5CFF,
-    laranja #FF8A3D, verde #3BE08F, amarelo #FFD166).
+    Controls\ProfileQualityChart.cs), sem bibliotecas externas. Na 1.10 usavam
+    a paleta neon (fundo #05030F, rosa #FF2E9A, ciano #00E5FF...); desde a
+    1.13.0 usam a paleta Studio Minimal (fundo #101114, ciano #22D3EE,
+    perfis #FF4FA3 / #22D3EE / #9B7BFF / #3DD68C / #FFB454 / #FF5D7E, grade
+    #22252D, textos #F4F5F7 e #7D828F).
   - No --selftest os gráficos recebem uma curva de demonstração (marcada como
     "prévia --selftest") e a linha "telemetria: OK" valida indicadores, amostras
     e os índices dos 6 perfis.
@@ -852,3 +857,69 @@ VALIDAÇÃO (28/12 · v1.12.0)
     (o autoteste usa um INI temporário e não altera o seu settings.ini).
   - Captura selftest_5.png (página Avançado) conferida: cartão do Lab no topo,
     checklist com [OK]/[FALTA]/[REC] e botões.
+
+
+================================================================
+INTERFACE STUDIO MINIMAL (v1.13.0 · 29/12/2026)
+================================================================
+
+VISUAL NOVO (só interface — motor e runtime não mudaram)
+  - Paleta plana em grafite + ciano elétrico: fundo #101114, barra lateral
+    #0C0D10 (210 px), cartões e superfícies #14161B com borda #22252D, textos
+    #E8E9ED / #F4F5F7, secundários #7D828F / #676C79, destaque ciano #22D3EE,
+    sucesso #3DD68C, alerta #FFB454, erro #FF5D7E. Fonte Segoe UI Variable
+    (Orbitron só no selo "VI" da marca). Sem brilhos, scanlines, molduras HUD
+    ou inclinação 3D dos cartões.
+  - Barra lateral: grupos PRINCIPAL (Início, Gráficos, PC Setup, Runtimes),
+    JOGO (Mods, Avançado, Logs) e SISTEMA (Configurações, Volante, Temas,
+    Tarefas); o item ativo fica em #17191F com uma barra ciano de 2 px à
+    esquerda. Rodapé com Site do launcher, Ajude nosso projeto, status do
+    sistema, GPU/driver e versão.
+  - Barra superior: título da página + subtítulo (ex.: "Início  visão geral"),
+    pill "Jogo parado/Em execução", indicador Online, relógio e botões da
+    janela.
+
+PÁGINA INÍCIO
+  - Herói com banner (Assets\GtaVI\banner-home-studio.png), selo
+    "BRLauncher · Xbox Series S", resolução, título "VI Vice City", chips
+    (DLSS 5 · NR, DLSS, Frame Gen, Filtro anisotrópico) e aviso de VRAM quando
+    o perfil é pesado.
+  - Painel "PRONTO PARA JOGAR": botão JOGAR (abre o menu Jogar agora /
+    Carregar shaders e jogar nos modos Rápido, Balanceado e Completo),
+    Atualizar e Carregar shaders lado a lado, perfil ativo + resolução e o
+    botão Parar (aparece só enquanto o jogo está rodando).
+  - Quatro cartões de métricas: FPS AGORA (com sparkline; clique abre a
+    telemetria), VRAM DA GPU, MEMÓRIA (COMMIT) e RUNTIME — cada um com barra
+    fina, uso/total e linha de detalhe (livre, temperatura, etc.).
+  - PERFIS RÁPIDOS: grade 2×3 com selo de resolução compacto (4K, 1440p,
+    1080p, 720p), selo ciano no perfil ativo, botões OTIMIZAR RAM e Escanear
+    PC, e a faixa "MODELO DLSS 5 · NR" com os percentuais de resolução.
+  - VERIFICAÇÕES: 6 linhas (Pagefile, GPU scheduling, Modelo DLSS 5, Jogo,
+    Motor BRLauncher, GPU NVIDIA) com ponto de status e rodapé
+    "Última verificação · hh:mm" + "Tudo pronto".
+
+OUTRAS PÁGINAS E TEMA
+  - Todas as páginas (Gráficos, PC Setup, Runtimes, Mods, Avançado, Logs,
+    Configurações, Volante, Temas, Tarefas) usam os mesmos cartões planos,
+    campos, combos, switches e botões; listas de Runtimes/Tarefas e o seletor
+    de cor foram recoloridos. A intro ficou plana (barra ciano + selo VI +
+    "CARREGANDO O RUNTIME BRLAUNCHER · 1.8").
+  - Temas: o padrão agora é "Studio Minimal (padrão)" (#22D3EE); os 8 presets
+    são Studio Minimal, Verde, Ciano, Azul, Roxo, Laranja, Vermelho e Lima.
+    O botão primário escolhe sozinho texto escuro (#06171C) ou claro conforme
+    a luminância da cor de destaque. Temas personalizados salvos continuam
+    valendo (o destaque escolhido é reaplicado sobre a nova paleta).
+  - O que NÃO mudou: motor/runtime 0.9.2, overlay F9/F10 (marca BR LAUNCHER,
+    logotipo e cores do tema; fundo #05030f), filtro anisotrópico (LARP_ANISO),
+    perfis, mods, backups e o restante das funções.
+
+VALIDAÇÃO (29/12 · v1.13.0)
+  - Build Release 0 avisos/0 erros; publish em Desktop\BRLauncher;
+    --selftest exit 0 com todas as linhas OK, incluindo inicio (layout Jogar
+    354×50 + Atualizar 173×35 + Shaders 173×35, lado a lado, iguais, Parar
+    oculto; menus Jogar/Shaders abrem e fecham), telemetria (60 amostras de
+    prévia, 6 perfis), overlay (cores do tema), atualizacoes (BRLauncher
+    1.13.0) e lab-portwatch.
+  - Capturas selftest_0/0b/0c (Início com menus) e das demais páginas
+    conferidas com o tema Studio Minimal; Dados\config.json e settings.ini do
+    usuário preservados/restaurados após os testes.

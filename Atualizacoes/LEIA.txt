@@ -76,6 +76,20 @@ PORTWATCH LAB (1.12.0)
   copia um resumo do teste (tambem salvo em Dados\relatorio-portwatch-lab.txt).
 - A pasta Perfis\ traz o 07-PortWatch-Lab.ini como perfil de referencia.
 
+INTERFACE STUDIO MINIMAL (1.13.0)
+- Visual novo (so interface; motor e runtime nao mudam): fundo grafite #101114,
+  barra lateral #0C0D10 com grupos PRINCIPAL / JOGO / SISTEMA, cartoes #14161B
+  com borda #22252D e destaque ciano #22D3EE. Sem brilhos, scanlines, molduras
+  HUD nem inclinacao 3D dos cartoes.
+- Inicio: heroi com banner e configuracao ativa, painel "Pronto para jogar"
+  (JOGAR com menu, Atualizar, Carregar shaders), cartoes de FPS AGORA, VRAM DA
+  GPU, MEMORIA (COMMIT) e RUNTIME, perfis rapidos em grade 2x3 com a faixa
+  MODELO DLSS 5 - NR e o cartao VERIFICACOES com 6 linhas e "Ultima verificacao".
+- Temas: o tema padrao virou "Studio Minimal (padrao)" (#22D3EE); os 8 presets
+  foram renomeados/recoloridos. Temas personalizados salvos continuam valendo.
+- Overlay F9/F10, logotipo, filtro anisotropico (LARP_ANISO) e o resto do motor
+  continuam iguais.
+
 VARIAVEIS DE AMBIENTE
 - BRLAUNCHER_UPDATE_FEED: fonte de atualizacao do BRLauncher (vence a config).
   Vazio = GitHub oficial (BRLauncher/BRLauncher).
