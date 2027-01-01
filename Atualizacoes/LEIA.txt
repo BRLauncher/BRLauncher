@@ -90,6 +90,29 @@ INTERFACE STUDIO MINIMAL (1.13.0)
 - Overlay F9/F10, logotipo, filtro anisotropico (LARP_ANISO) e o resto do motor
   continuam iguais.
 
+INTERFACE VICE COMMAND (1.14.0)
+- Visual novo (so interface; motor e runtime nao mudam): Opcao H (layout Command
+  Center + pele Neon Vice 2.0), fundo roxo profundo #0B0518 -> #05030B com
+  brilhos magenta/ciano/violeta, scanlines suaves e grade neon; ciano #00E5FF,
+  magenta #FF2E9A, ambar #FFD166, verde #39FF88, violeta #9B7BFF e secundario
+  #9D8BD0. Titulos e numeros em Orbitron.
+- Barra lateral de 206 px com marca recortada, itens com icones em tiles e item
+  ativo em gradiente magenta -> laranja, links lado a lado e caixa de status do
+  sistema. Barra superior de 54 px com titulo/subtitulo em maiusculas, pill do
+  jogo, Online, relogio e botoes de janela.
+- Inicio: heroi de 176 px (banner, sol retro, tags, VI VICE CITY, chips e acoes
+  com JOGAR de 50 px + mini botoes de 35 px), Desempenho ao vivo (FPS de 54 px,
+  grafico com escalas/meta e barras de VRAM/commit em 14 segmentos), Escolha
+  seu perfil (2x3 cartoes + OTIMIZAR RAM/Escanear PC + faixa MODELO DLSS 5 - NR),
+  Verificacoes (anel 6/6 + 6 linhas) e linha inferior com VRAM, Memoria commit,
+  Runtime (chips OVERLAY F9 / F10 AJUSTES) e grade 2x2 do Modelo DLSS 5 - NR.
+- Demais paginas recoloridas para a paleta Neon Vice; abertura e menus Jogar /
+  Carregar shaders no mesmo tema. Temas: padrao "Vice Command (padrao)"
+  (#00E5FF), 8 presets atualizados; rosa de identidade fixo em #FF2E9A; temas
+  personalizados salvos continuam valendo.
+- Overlay F9/F10, logotipo, marca BR LAUNCHER, tema brlauncher, filtro
+  anisotropico (LARP_ANISO) e o restante do motor continuam iguais.
+
 VARIAVEIS DE AMBIENTE
 - BRLAUNCHER_UPDATE_FEED: fonte de atualizacao do BRLauncher (vence a config).
   Vazio = GitHub oficial (BRLauncher/BRLauncher).

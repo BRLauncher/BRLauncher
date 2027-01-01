@@ -34,12 +34,12 @@ public sealed class ProfileQualityChart : FrameworkElement
 
     private static readonly Typeface Mono = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
     private static readonly Typeface Label = new(new FontFamily("Segoe UI Variable Display, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
-    private static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(0x7D, 0x82, 0x8F)));
-    private static readonly Brush Text = Freeze(new SolidColorBrush(Color.FromRgb(0xF4, 0xF5, 0xF7)));
-    private static readonly Brush Baseline = Freeze(new SolidColorBrush(Color.FromArgb(0x99, 0x2A, 0x2E, 0x38)));
-    private static readonly Brush Grid = Freeze(new SolidColorBrush(Color.FromArgb(0x40, 0x22, 0x25, 0x2D)));
-    private static readonly Brush ActiveFill = Freeze(new SolidColorBrush(Color.FromArgb(0x14, 0x22, 0xD3, 0xEE)));
-    private static readonly Brush ActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(0xB3, 0x22, 0xD3, 0xEE)));
+    private static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(0x9D, 0x8B, 0xD0)));
+    private static readonly Brush Text = Freeze(new SolidColorBrush(Color.FromRgb(0xF1, 0xEB, 0xFF)));
+    private static readonly Brush Baseline = Freeze(new SolidColorBrush(Color.FromArgb(0x99, 0x8C, 0x64, 0xE6)));
+    private static readonly Brush Grid = Freeze(new SolidColorBrush(Color.FromArgb(0x40, 0x8C, 0x64, 0xE6)));
+    private static readonly Brush ActiveFill = Freeze(new SolidColorBrush(Color.FromArgb(0x2E, 0x00, 0xE5, 0xFF)));
+    private static readonly Brush ActiveBorder = Freeze(new SolidColorBrush(Color.FromArgb(0xE6, 0x00, 0xE5, 0xFF)));
 
     private static Brush Freeze(Brush b)
     {
@@ -56,7 +56,7 @@ public sealed class ProfileQualityChart : FrameworkElement
         var dpiRaw = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var dpi = dpiRaw <= 0 ? 1.0 : dpiRaw;
         var fpsBrush = FpsBrush ?? Brushes.Cyan;
-        var fpsColor = fpsBrush is SolidColorBrush fsb ? fsb.Color : Color.FromRgb(0x22, 0xD3, 0xEE);
+        var fpsColor = fpsBrush is SolidColorBrush fsb ? fsb.Color : Color.FromRgb(0x00, 0xE5, 0xFF);
 
         var metrics = Metrics;
         if (metrics == null || metrics.Count == 0)

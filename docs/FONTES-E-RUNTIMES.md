@@ -25,8 +25,9 @@ de terceiros no build além do próprio SDK .NET.
 | `Services/RuntimeTweaksService.cs` | Ajustes de compatibilidade: câmera 1ª pessoa, Kerosene F4/F12, Menyoo sem F9 e ReShade com HOME (`[INPUT] KeyOverlay=36,0,0,0`) |
 | `Services/ProfileMetrics.cs` | Índices estimados de qualidade (0–100) e FPS relativo dos 6 perfis para o gráfico comparativo |
 | `Services/PortWatchLabService.cs` | Padrão de teste do PortWatch Lab (1440p → 4K, RT, sem Frame Generation): checklist, aplicação com backup, perfil `07-PortWatch-Lab.ini` e relatório para o formulário do site |
-| `Controls/TelemetryChart.cs`, `Controls/ProfileQualityChart.cs` | Gráficos WPF puros de FPS ao vivo e de qualidade × FPS por perfil |
-| `Services/ThemeService.cs`, `Services/ColorPickerDialog.cs` | 8 temas de cor (padrão Studio Minimal `#22D3EE`), cor personalizada, contraste do texto do botão primário e especificação de cores do overlay F9/F10 |
+| `Controls/TelemetryChart.cs`, `Controls/ProfileQualityChart.cs` | Gráficos WPF puros de FPS ao vivo (escala máxima/meio/zero, `-60 s`, `agora` e meta de 60 FPS) e de qualidade × FPS por perfil |
+| `Controls/CutCornerBorder.cs`, `Controls/SegmentedBar.cs`, `Controls/RingProgress.cs` | Borda recortada, barra segmentada de VRAM/commit e anel de progresso das verificações da interface Vice Command |
+| `Services/ThemeService.cs`, `Services/ColorPickerDialog.cs` | 8 temas de cor (padrão Vice Command `#00E5FF`, `PinkBrush` fixo `#FF2E9A`), cor personalizada, contraste do texto do botão primário e especificação de cores do overlay F9/F10 |
 | `Services/LogReader.cs` | Leitura do log ao vivo: FPS, ms/frame, DLSS, NR e alertas do advisor |
 | `Services/ModsService.cs` | Ativação/desativação de mods (`.off`/`.disabled`), integridade SHA-256 e perfis de mods |
 | `Services/ModsLibraryService.cs` | Biblioteca `Mods/`: importação de fontes/prontos, compilação com MSVC e geração de pacotes `.zip` |
@@ -34,8 +35,8 @@ de terceiros no build além do próprio SDK .NET.
 | `Services/WheelBridgeService.cs`, `Services/WheelInputService.cs` | Detecção do Wheel Bridge e leitura da rotação/pedais do volante HORI Force |
 | `Services/LegacyMigrationService.cs` | Migração automática do layout antigo (`Runtime/VODKA`, pastas `%APPDATA%`/`%LOCALAPPDATA%`) |
 | `Services/MemoryOptimizer.cs` | Libera apenas memória ociosa do próprio launcher; nunca força o jogo a paginar |
-| `Services/SystemInfo.cs`, `Services/TaskCenter.cs`, `Services/Fx.cs` | Informações do sistema, tarefas em tempo real e transição de página (`Fx.PlayEnter`); `SynthScene.cs` é legado não usado pela interface 1.13.0 |
-| `Theme/Styles.xaml` | Tokens e estilos da paleta Studio Minimal (grafite `#101114`/`#14161B`, ciano `#22D3EE`, textos `#E8E9ED`/`#F4F5F7`), cartões, botões, campos, switches e barras |
+| `Services/SystemInfo.cs`, `Services/TaskCenter.cs`, `Services/Fx.cs` | Informações do sistema, tarefas em tempo real e transição de página (`Fx.PlayEnter`); `SynthScene.cs` é legado não usado pela interface 1.14.0 |
+| `Theme/Styles.xaml` | Tokens e estilos da paleta Neon Vice 2.0 (fundo roxo `#0B0518 → #05030B`, ciano `#00E5FF`, magenta `#FF2E9A`, âmbar `#FFD166`, verde `#39FF88`, violeta `#9B7BFF`, secundário `#9D8BD0`), cartões recortados, botões, campos, switches e barras |
 | `Fonts/` | Orbitron Medium/Bold/Black + licença SIL OFL 1.1 |
 | `Assets/` | Banners, fundos e ícone neon usados pela interface |
 | `Assets/Referencias/` | Imagens de referência visual (não são compiladas no executável) |

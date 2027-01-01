@@ -96,14 +96,14 @@ public static class ProfileMetrics
 
     private static Color ColorFor(string tag) => tag switch
     {
-        // Cores dos pontos dos perfis no Início (paleta Studio Minimal).
+        // Cores dos pontos dos perfis no Início (paleta Neon Vice).
         "Máximo (DLSS 5)" => Color.FromRgb(0xFF, 0x4F, 0xA3),
-        "Qualidade (DLSS 5)" => Color.FromRgb(0x22, 0xD3, 0xEE),
+        "Qualidade (DLSS 5)" => Color.FromRgb(0x00, 0xE5, 0xFF),
         "Equilibrado" => Color.FromRgb(0x9B, 0x7B, 0xFF),
-        "Desempenho" => Color.FromRgb(0x3D, 0xD6, 0x8C),
-        SettingsService.WeakProfile => Color.FromRgb(0xFF, 0xB4, 0x54),
+        "Desempenho" => Color.FromRgb(0x39, 0xFF, 0x88),
+        SettingsService.WeakProfile => Color.FromRgb(0xFF, 0xB1, 0x3D),
         SettingsService.HardcoreProfile => Color.FromRgb(0xFF, 0x5D, 0x7E),
-        _ => Color.FromRgb(0x22, 0xD3, 0xEE)
+        _ => Color.FromRgb(0x00, 0xE5, 0xFF)
     };
 
     /// <summary>Conferência offline do gráfico de perfis (usada pelo --selftest).</summary>

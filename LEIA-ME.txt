@@ -373,8 +373,8 @@ status do Neural Runtime e transição suave para a interface principal.
 A cena 3D do herói, o piso neon, o sol listrado e os cartões com tilt 3D
 foram mantidos até a 1.12.0. A intro desaparece sozinha após alguns segundos
 e não interfere no jogo nem no desempenho durante a partida.
-(Desde a 1.13.0 a abertura é plana — ver "INTERFACE STUDIO MINIMAL" no fim
-deste arquivo.)
+(A 1.13.0 deixou a abertura plana; desde a 1.14.0 ela voltou ao clima neon
+da interface Vice Command — ver "INTERFACE VICE COMMAND" no fim deste arquivo.)
 
 
 ----------------------------------------------------------------
@@ -705,17 +705,17 @@ GRÁFICOS NAS CORES DO LAUNCHER
   - PC Setup → QUALIDADE × FPS POR PERFIL: barras agrupadas dos 6 perfis rápidos.
     A barra colorida (cor do perfil) é o índice de qualidade 0–100; a barra
     ciano é o FPS relativo com Desempenho = 1,00×. O perfil ativo fica
-    destacado com contorno ciano e selo ATIVO (na 1.10 era rosa; desde a 1.13.0
-    os gráficos usam a paleta Studio Minimal).
+    destacado com contorno ciano e selo ATIVO (na 1.10 era rosa; desde a 1.14.0
+    os gráficos usam a paleta Neon Vice 2.0).
    Importante: são estimativas comparativas (resolução interna/NR, presets de
     efeitos e custo do Neural Rendering), não FPS medido no jogo. O FPS real é
     o do gráfico ao vivo.
   - Desenhados em WPF puro (Controls\TelemetryChart.cs e
     Controls\ProfileQualityChart.cs), sem bibliotecas externas. Na 1.10 usavam
     a paleta neon (fundo #05030F, rosa #FF2E9A, ciano #00E5FF...); desde a
-    1.13.0 usam a paleta Studio Minimal (fundo #101114, ciano #22D3EE,
-    perfis #FF4FA3 / #22D3EE / #9B7BFF / #3DD68C / #FFB454 / #FF5D7E, grade
-    #22252D, textos #F4F5F7 e #7D828F).
+    1.14.0 usam a paleta Neon Vice 2.0 (fundo #05030B, ciano #00E5FF, magenta
+    #FF2E9A, perfis #FF4FA3 / #00E5FF / #9B7BFF / #39FF88 / #FFD166 / #FF5D7E,
+    grade #3A2670, textos #F1EBFF e #9D8BD0).
   - No --selftest os gráficos recebem uma curva de demonstração (marcada como
     "prévia --selftest") e a linha "telemetria: OK" valida indicadores, amostras
     e os índices dos 6 perfis.
@@ -922,4 +922,71 @@ VALIDAÇÃO (29/12 · v1.13.0)
     1.13.0) e lab-portwatch.
   - Capturas selftest_0/0b/0c (Início com menus) e das demais páginas
     conferidas com o tema Studio Minimal; Dados\config.json e settings.ini do
+    usuário preservados/restaurados após os testes.
+
+
+==========================================================
+INTERFACE VICE COMMAND (v1.14.0 · 31/12/2026)
+==========================================================
+
+VISUAL NOVO (só interface — motor e runtime não mudaram)
+  - Opção H (layout Command Center + pele Neon Vice 2.0): fundo roxo profundo
+    #0B0518 → #07040F → #05030B com brilhos radiais magenta/ciano/violeta,
+    scanlines suaves e grade neon no rodapé; ciano #00E5FF, magenta #FF2E9A,
+    âmbar #FFD166, verde #39FF88, violeta #9B7BFF e secundário #9D8BD0.
+    Títulos e números em Orbitron; textos em Segoe UI.
+  - Barra lateral de 206 px: marca BR LAUNCHER / VI com corte diagonal, grupos
+    PRINCIPAL (Início, Gráficos, PC Setup, Runtimes), JOGO (Mods, Avançado,
+    Logs) e SISTEMA (Configurações, Volante, Temas, Tarefas) em Orbitron, itens
+    com ícones em tiles recortados; item ativo em gradiente magenta → laranja
+    com barra à esquerda e losango ciano. Rodapé com Site do launcher e Ajude
+    nosso projeto lado a lado e caixa de status do sistema recortada.
+  - Barra superior de 54 px: "//", título + subtítulo em maiúsculas, pill do
+    jogo, indicador Online, relógio e botões da janela.
+
+PÁGINA INÍCIO
+  - Herói de 176 px com banner, sol retrô, tags (BRLAUNCHER · XBOX SERIES S,
+    resolução, RAY TRACING HARDWARE), título "VI VICE CITY" em gradiente,
+    chips (upscaler/geração de quadros, DLSS 5 · NR, filtro anisotrópico) e
+    aviso de VRAM quando o perfil é pesado.
+  - Coluna de ações de 306 px: JOGAR (50 px, abre o menu Jogar agora / Carregar
+    shaders e jogar nos modos Rápido, Balanceado e Completo), Atualizar e
+    Carregar shaders lado a lado (35 px), rodapé com perfil ativo/resolução e
+    botão Parar (só aparece com o jogo rodando).
+  - Bento central: DESEMPENHO AO VIVO (FPS de 54 px, média/mín/máx, selo
+    ESTÁVEL/OSCILANDO, gráfico com escala máxima/meio/zero, "-60 s", "agora" e
+    meta de 60 FPS, medidores de VRAM e commit em 14 segmentos), ESCOLHA SEU
+    PERFIL (grade 2×3 com selo ATIVO, botões OTIMIZAR RAM e ESCANEAR PC no
+    cabeçalho e faixa MODELO DLSS 5 · NR) e VERIFICAÇÕES (anel 6/6, 6 linhas
+    com ponto de status e rodapé "Última verificação" + "Tudo pronto").
+  - Linha inferior de 116 px: VRAM da GPU, MEMÓRIA (COMMIT), RUNTIME (chips
+    OVERLAY F9 / F10 AJUSTES e executável) e MODELO DLSS 5 · NR em grade 2×2.
+
+OUTRAS PÁGINAS E TEMA
+  - Gráficos, PC Setup, Runtimes, Mods, Avançado, Logs, Configurações, Volante,
+    Temas e Tarefas foram recoloridas para a paleta Neon Vice; a abertura e os
+    menus Jogar / Carregar shaders seguem o mesmo tema. Os cartões usam cantos
+    recortados (CutCornerBorder), barras segmentadas (SegmentedBar) e anel de
+    progresso (RingProgress).
+  - Temas: o padrão agora é "Vice Command (padrão)" (#00E5FF, suave #7DF9FF,
+    gradiente até #FF2E9A); os 8 presets foram atualizados (Vice Command, Verde,
+    Ciano, Azul, Roxo, Laranja, Vermelho e Lima). O rosa de identidade
+    (PinkBrush) fica fixo em #FF2E9A e não é sobrescrito pelo tema. Temas
+    personalizados salvos continuam valendo — se o seu config.json estiver com
+    ThemePreset "custom", use Temas → "Restaurar padrão" para voltar ao visual
+    neon padrão.
+  - O que NÃO mudou: motor/runtime 0.9.2, overlay F9/F10 (marca BR LAUNCHER,
+    logotipo, fundo #05030f e estrutura do OverlayThemeSpec), tema brlauncher,
+    filtro anisotrópico (LARP_ANISO), perfis, mods, backups e o restante das
+    funções. O destaque padrão do overlay acompanha o preset (#00E5FF).
+
+VALIDAÇÃO (31/12 · v1.14.0)
+  - Build Release 0 avisos/0 erros; publish em Desktop\Projetos\BRLauncher;
+    --selftest exit 0 com todas as linhas OK, incluindo inicio (layout Jogar
+    306×50 + Atualizar 149×35 + Shaders 149×35, lado a lado, iguais, Parar
+    oculto; menus Jogar/Shaders abrem e fecham), links (apoio-ao-lado-do-site),
+    telemetria (60 amostras de prévia, 6 perfis), overlay (cores do tema) e
+    atualizacoes (BRLauncher 1.14.0).
+  - Capturas selftest_0/0b/0c (Início com menus) e das demais páginas
+    conferidas com o tema Vice Command; Dados\config.json e settings.ini do
     usuário preservados/restaurados após os testes.

@@ -64,7 +64,7 @@ public partial class MainWindow : Window
         _nav = new ToggleButton[] { NavHome, NavGraphics, NavPerf, NavRuntimes, NavMods, NavAdvanced, NavLogs, NavSettings, NavWheel, NavThemes, NavTasks };
         _pages = new FrameworkElement[] { PageHome, PageGraphics, PagePerf, PageRuntimes, PageMods, PageAdvanced, PageLogs, PageSettings, PageWheel, PageThemes, PageTasks };
 
-        // Studio Minimal: herói e cartões são planos (sem cena 3D nem tilt)
+        // Vice Command (Neon Vice): herói e cartões são planos (sem cena 3D nem tilt)
         _cfg = LauncherConfig.Load();
         ThemeService.ApplyFromConfig(_cfg);
         BuildThemeUi();
@@ -236,7 +236,7 @@ public partial class MainWindow : Window
         catch (Exception ex) { log.AppendLine("telemetria: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try
         {
-            // Studio Minimal: botão JOGAR largo no painel de ações, dois botões secundários lado a lado
+            // Vice Command (Neon Vice): botão JOGAR largo no painel de ações, dois botões secundários lado a lado
             // (ATUALIZAR / Carregar shaders) e "Parar jogo" só aparece com o jogo em execução.
             var upPos = HomeUpdateButton.TranslatePoint(new Point(0, 0), PageHome);
             var shPos = HomeShaderButton.TranslatePoint(new Point(0, 0), PageHome);
@@ -334,13 +334,15 @@ public partial class MainWindow : Window
             var tasksBottom = NavTasks.TranslatePoint(new Point(0, NavTasks.ActualHeight), this).Y;
             var statusTop = SideStatusCard.TranslatePoint(new Point(0, 0), this).Y;
             var siteBelowMenu = sitePos.Y >= tasksBottom - 1;
-            var supportBelowSite = supportPos.Y >= sitePos.Y + SideSiteButton.ActualHeight - 1;
-            var fitsAboveStatus = supportPos.Y + SideSupportButton.ActualHeight <= statusTop + 1;
+            var supportBelowMenu = supportPos.Y >= tasksBottom - 1;
+            var sideBySide = Math.Abs(sitePos.Y - supportPos.Y) < 1 && supportPos.X > sitePos.X + 20;
+            var fitsAboveStatus = sitePos.Y + SideSiteButton.ActualHeight <= statusTop + 1 &&
+                                  supportPos.Y + SideSupportButton.ActualHeight <= statusTop + 1;
             var visible = SideSiteButton.IsVisible && SideSupportButton.IsVisible &&
                           SideSiteButton.ActualHeight > 0 && SideSupportButton.ActualHeight > 0;
-            var ok = visible && siteBelowMenu && supportBelowSite && fitsAboveStatus &&
+            var ok = visible && siteBelowMenu && supportBelowMenu && sideBySide && fitsAboveStatus &&
                      SiteUrl == "https://br-launcher-boost.base44.app" && SupportUrl == "https://livepix.gg/brlauncher";
-            log.AppendLine($"links: {(ok ? "OK" : "FALHA")} (site={SiteUrl}, apoio={SupportUrl}, abaixo-menu={siteBelowMenu}, apoio-abaixo-site={supportBelowSite}, cabe-acima-status={fitsAboveStatus})");
+            log.AppendLine($"links: {(ok ? "OK" : "FALHA")} (site={SiteUrl}, apoio={SupportUrl}, abaixo-menu={siteBelowMenu}/{supportBelowMenu}, apoio-ao-lado-do-site={sideBySide}, cabe-acima-status={fitsAboveStatus})");
         }
         catch (Exception ex) { log.AppendLine("links: ERRO " + ex.GetType().Name + ": " + ex.Message); }
         try
@@ -408,7 +410,7 @@ public partial class MainWindow : Window
 
         if (changed) Fx.PlayEnter(_pages[index], 8, 18);
 
-        PageTitle.Text = index switch
+        PageTitle.Text = (index switch
         {
             0 => "Início",
             1 => "Gráficos",
@@ -421,10 +423,10 @@ public partial class MainWindow : Window
             8 => "Volante · Wheel Bridge",
             9 => "Temas · Cores",
             _ => "Tarefas · Progresso em tempo real"
-        };
+        }).ToUpperInvariant();
         if (PageSubtitle != null)
         {
-            PageSubtitle.Text = index switch
+            PageSubtitle.Text = (index switch
             {
                 0 => "visão geral",
                 1 => "configuração de renderização",
@@ -437,7 +439,7 @@ public partial class MainWindow : Window
                 8 => "Wheel Bridge",
                 9 => "cores do launcher",
                 _ => "progresso em tempo real"
-            };
+            }).ToUpperInvariant();
         }
 
         if (index == 2 && changed) _ = RefreshSetupAsync();
@@ -975,8 +977,8 @@ public partial class MainWindow : Window
         HeroRes.Text = string.IsNullOrWhiteSpace(_cfg.Resolution) ? "—" : _cfg.Resolution.Replace('x', '×');
         HeroTag.Text = _cfg.Console switch
         {
-            "series-s" => "BRLauncher · Xbox Series S",
-            _ => "BRLauncher · Xbox Series X"
+            "series-s" => "BRLAUNCHER · XBOX SERIES S",
+            _ => "BRLAUNCHER · XBOX SERIES X"
         };
         if (HeroAniso != null)
             HeroAniso.Text = _cfg.AnisoFilter is "off" ? "off" : _cfg.AnisoFilter;
@@ -985,21 +987,21 @@ public partial class MainWindow : Window
         if (HeroProfileText != null)
         {
             var profile = (_cfg.LastProfile ?? "").Split('(')[0].Trim();
-            HeroProfileText.Text = profile.Length > 0 ? profile : "Qualidade";
+            HeroProfileText.Text = (profile.Length > 0 ? profile : "Qualidade").ToUpperInvariant();
         }
         if (HeroProfileRes != null)
-            HeroProfileRes.Text = BadgeRes(ConfiguredResolution());
+            HeroProfileRes.Text = BadgeRes(ConfiguredResolution()).ToUpperInvariant();
 
         var path = SettingsService.FindSettingsPath(_cfg.DataDir);
         if (!File.Exists(path)) return;
 
         var s = SettingsService.Load(path);
 
-        HeroNr.Text = s.NeuralRendering ? $"DLSS 5 · NR {s.NeuralScale}" : "DLSS 5 · NR OFF";
-        HeroDlss.Text = $"{UpscalerName(s.Upscaler)} · {UpscalerLabel(s.UpscalerMode)}";
+        HeroNr.Text = s.NeuralRendering ? $"DLSS 5 · NR {s.NeuralScale}".ToUpperInvariant() : "DLSS 5 · NR OFF";
+        HeroDlss.Text = $"{UpscalerName(s.Upscaler)} {UpscalerLabel(s.UpscalerMode)}".ToUpperInvariant();
         HeroFg.Text = s.FrameGeneration.Equals("off", StringComparison.OrdinalIgnoreCase)
-            ? "Frame Gen · OFF"
-            : $"Frame Gen · {s.FrameGeneration}";
+            ? "FRAME GEN · OFF"
+            : $"FRAME GEN · {s.FrameGeneration}".ToUpperInvariant();
 
         // Aviso de perfil pesado em VRAM (16 GB com NR ligado não perdoa).
         var warn = new List<string>();
@@ -1279,6 +1281,7 @@ public partial class MainWindow : Window
             FpsSub.Text = "";
             _fpsSamples.Clear();
             ResetPerfFpsStats();
+            SetHomeFpsState("SEM JOGO", "AGUARDANDO JOGO", false);
             if (PerfFpsChart != null)
             {
                 PerfFpsChart.EmptyText = "Sem jogo em execução — inicie o jogo para gravar o FPS ao vivo";
@@ -1312,6 +1315,7 @@ public partial class MainWindow : Window
             FpsValue.Text = "…";
             FpsSub.Text = "aguardando o jogo";
             ResetPerfFpsStats();
+            SetHomeFpsState("AGUARDANDO", "AGUARDANDO JOGO", false);
             if (PerfFpsChart != null)
             {
                 PerfFpsChart.EmptyText = "Aguardando leitura de FPS no log do runtime…";
@@ -1324,18 +1328,43 @@ public partial class MainWindow : Window
 
     private void ResetPerfFpsStats()
     {
-        if (PerfFpsNow == null) return;
-        PerfFpsNow.Text = "—";
-        PerfFpsSub.Text = "sem jogo";
-        PerfFpsAvg.Text = "—";
-        PerfFpsMin.Text = "—";
-        PerfFpsMax.Text = "—";
-        PerfFpsMs.Text = "—";
+        if (PerfFpsNow != null)
+        {
+            PerfFpsNow.Text = "—";
+            PerfFpsSub.Text = "sem jogo";
+            PerfFpsAvg.Text = "—";
+            PerfFpsMin.Text = "—";
+            PerfFpsMax.Text = "—";
+            PerfFpsMs.Text = "—";
+        }
+        if (FpsAvgMinMax != null) FpsAvgMinMax.Text = "média -- · mín -- · máx --";
+    }
+
+    /// <summary>Atualiza o selo de estabilidade e o modo do painel de desempenho do Início.</summary>
+    private void SetHomeFpsState(string chip, string mode, bool live)
+    {
+        if (FpsStability != null)
+        {
+            FpsStability.Text = chip;
+            FpsStability.Foreground = live
+                ? new SolidColorBrush(Color.FromRgb(0x7C, 0xE8, 0xB8))
+                : Muted;
+        }
+        if (FpsStabilityChip != null)
+        {
+            FpsStabilityChip.Background = new SolidColorBrush(live
+                ? Color.FromArgb(0x1F, 0x39, 0xFF, 0x88)
+                : Color.FromArgb(0x1F, 0x8E, 0x7B, 0xC4));
+            FpsStabilityChip.BorderBrush = new SolidColorBrush(live
+                ? Color.FromArgb(0x59, 0x39, 0xFF, 0x88)
+                : Color.FromArgb(0x59, 0x8E, 0x7B, 0xC4));
+        }
+        if (HomeFpsMode != null) HomeFpsMode.Text = mode;
     }
 
     private void UpdatePerfFpsStats(IReadOnlyList<double> samples, double ms, bool preview)
     {
-        if (PerfFpsNow == null || samples.Count == 0) return;
+        if (samples.Count == 0) return;
         double sum = 0, min = double.MaxValue, max = 0;
         for (int i = 0; i < samples.Count; i++)
         {
@@ -1346,13 +1375,21 @@ public partial class MainWindow : Window
         }
         var avg = sum / samples.Count;
         var current = samples[^1];
-        PerfFpsNow.Text = current.ToString("0");
-        PerfFpsSub.Text = preview ? "prévia --selftest" : (ms > 0 ? $"{ms:0.0} ms/frame" : "ao vivo");
-        PerfFpsAvg.Text = avg.ToString("0");
-        PerfFpsMin.Text = min.ToString("0");
-        PerfFpsMax.Text = max.ToString("0");
-        var frameMs = ms > 0 ? ms : 1000.0 / Math.Max(1, avg);
-        PerfFpsMs.Text = $"{frameMs:0.0} ms";
+        if (PerfFpsNow != null)
+        {
+            PerfFpsNow.Text = current.ToString("0");
+            PerfFpsSub.Text = preview ? "prévia --selftest" : (ms > 0 ? $"{ms:0.0} ms/frame" : "ao vivo");
+            PerfFpsAvg.Text = avg.ToString("0");
+            PerfFpsMin.Text = min.ToString("0");
+            PerfFpsMax.Text = max.ToString("0");
+            var frameMs = ms > 0 ? ms : 1000.0 / Math.Max(1, avg);
+            PerfFpsMs.Text = $"{frameMs:0.0} ms";
+        }
+        if (FpsAvgMinMax != null)
+            FpsAvgMinMax.Text = $"média {avg:0} · mín {min:0} · máx {max:0}";
+        // Estável quando a variação entre amostras fica dentro de uma faixa confortável.
+        var stable = samples.Count < 3 || (max - min) <= Math.Max(12, avg * 0.5);
+        SetHomeFpsState(stable ? "ESTÁVEL" : "OSCILANDO", preview ? "PRÉVIA --SELFTEST" : "AO VIVO", true);
     }
 
     /// <summary>Só no --selftest: preenche os gráficos com uma curva de exemplo para validar o desenho.</summary>
@@ -1445,36 +1482,41 @@ public partial class MainWindow : Window
         if (NrScaleHint != null)
             NrScaleHint.Text = $"Presets válidos: 25, 50, 75 e 100%. 100% = {res}.";
 
+        if (NrGrid100Res != null) NrGrid100Res.Text = nr100;
+        if (NrGrid75Res != null) NrGrid75Res.Text = nr75;
+        if (NrGrid50Res != null) NrGrid50Res.Text = nr50;
+        if (NrGrid25Res != null) NrGrid25Res.Text = nr25;
+
         if (NrResReference != null)
         {
-            var label = new SolidColorBrush(Color.FromRgb(0x8B, 0xE9, 0xF7));
-            var value = new SolidColorBrush(Color.FromRgb(0xD9, 0xDC, 0xE3));
+            var label = new SolidColorBrush(Color.FromRgb(0xFF, 0xD1, 0x66));
+            var value = new SolidColorBrush(Color.FromRgb(0xB9, 0xAB, 0xDF));
             NrResReference.Inlines.Clear();
             var pairs = new[] { ("100%", nr100), ("75%", nr75), ("50%", nr50), ("25%", nr25) };
             for (var i = 0; i < pairs.Length; i++)
             {
                 if (i > 0) NrResReference.Inlines.Add(new Run("   "));
-                NrResReference.Inlines.Add(new Run(pairs[i].Item1 + " ") { Foreground = label, FontWeight = FontWeights.SemiBold });
-                NrResReference.Inlines.Add(new Run(pairs[i].Item2) { Foreground = value });
+                NrResReference.Inlines.Add(new Run(pairs[i].Item1) { Foreground = label, FontWeight = FontWeights.Bold });
+                NrResReference.Inlines.Add(new Run(" " + pairs[i].Item2) { Foreground = value });
             }
         }
 
-        // Cartões dos perfis: selo com a resolução curta e descrição fixa (a resolução interna do NR fica na faixa MODELO DLSS 5 · NR).
-        if (ProfileMaxRes != null) { ProfileMaxRes.Text = BadgeRes(cfgRes); ProfileMaxHint.Text = "NR 100% · DLSS Qualidade · RT hardware"; }
-        if (ProfileQualityRes != null) { ProfileQualityRes.Text = BadgeRes(cfgRes); ProfileQualityHint.Text = "NR 75% · DLSS Qualidade · RT hardware"; }
-        if (ProfileBalancedRes != null) { ProfileBalancedRes.Text = BadgeRes(cfgRes); ProfileBalancedHint.Text = "NR 50% · DLSS Qualidade · RT hardware"; }
-        if (ProfilePerfRes != null) { ProfilePerfRes.Text = BadgeRes(cfgRes); ProfilePerfHint.Text = "NR off · DLSS Desempenho · RT hardware"; }
+        // Cartões dos perfis: selo com a resolução curta e descrição curta (a resolução interna do NR fica na faixa MODELO DLSS 5 · NR).
+        if (ProfileMaxRes != null) { ProfileMaxRes.Text = BadgeRes(cfgRes); ProfileMaxHint.Text = "NR 100% · RT hardware"; }
+        if (ProfileQualityRes != null) { ProfileQualityRes.Text = BadgeRes(cfgRes); ProfileQualityHint.Text = "NR 75% · RT hardware"; }
+        if (ProfileBalancedRes != null) { ProfileBalancedRes.Text = BadgeRes(cfgRes); ProfileBalancedHint.Text = "NR 50% · RT hardware"; }
+        if (ProfilePerfRes != null) { ProfilePerfRes.Text = BadgeRes(cfgRes); ProfilePerfHint.Text = "NR off · RT hardware"; }
         var weakRes = (W: 1920, H: 1080);
         if (ProfileWeakRes != null)
         {
             ProfileWeakRes.Text = BadgeRes(weakRes);
-            ProfileWeakHint.Text = "Tudo no mínimo · RT off · Series S";
+            ProfileWeakHint.Text = "RT off · Series S";
         }
         var hardcoreRes = (W: 1280, H: 720);
         if (ProfileHardcoreRes != null)
         {
             ProfileHardcoreRes.Text = BadgeRes(hardcoreRes);
-            ProfileHardcoreHint.Text = "Tudo no mínimo · DLSS Desempenho";
+            ProfileHardcoreHint.Text = "DLSS Desempenho";
         }
     }
 
@@ -2428,15 +2470,23 @@ private async Task PrepareLauncherUpdateAsync()
             ChkGpuText.Text = $"{gpu.TotalGb:0.#} GB";
             ChkGpuText.Foreground = ValueMuted;
 
-            VramValue.Text = $"{gpu.UsedGb:0.0} GB";
+            var vramPct = Math.Min(100, gpu.UsedPercent);
+            var vramBrush = gpu.UsedPercent > 92 ? Bad : gpu.UsedPercent > 80 ? Warn : Accent;
+            var vramHead = $"{gpu.UsedGb:0.0} GB";
+            var vramExtra = $"{gpu.UsedPercent:0}% · {gpu.FreeGb:0.0} GB livres";
+            VramValue.Text = vramHead;
             if (VramTotal != null) VramTotal.Text = $"/ {gpu.TotalGb:0.0} GB";
-            VramBar.Value = Math.Min(100, gpu.UsedPercent);
-            VramBar.Foreground = gpu.UsedPercent > 92 ? Bad : gpu.UsedPercent > 80 ? Warn : Accent;
-            VramSub.Text = $"{gpu.UsedPercent:0}% · {gpu.FreeGb:0.0} GB livres · {gpu.Temp:0} °C";
+            VramSeg.Value = vramPct;
+            VramSeg.Fill = vramBrush;
+            VramSub.Text = $"{vramExtra} · {gpu.Temp:0} °C";
+            VramFootValue.Text = vramHead;
+            VramFootExtra.Text = $"/ {gpu.TotalGb:0.0} GB";
+            VramFootSeg.Value = vramPct;
+            VramFootSeg.Fill = vramBrush;
 
             PerfVramValue.Text = $"{gpu.UsedGb:0.00} / {gpu.TotalGb:0.00} GB";
-            PerfVramBar.Value = Math.Min(100, gpu.UsedPercent);
-            PerfVramBar.Foreground = VramBar.Foreground;
+            PerfVramBar.Value = vramPct;
+            PerfVramBar.Foreground = vramBrush;
             PerfVramSub.Text = $"{gpu.UsedPercent:0}% em uso · {gpu.FreeGb:0.00} GB livres · {gpu.Name}";
         }
         else
@@ -2448,23 +2498,34 @@ private async Task PrepareLauncherUpdateAsync()
             ChkGpuText.Foreground = Bad;
             VramValue.Text = "—";
             if (VramTotal != null) VramTotal.Text = "";
+            VramSeg.Value = 0;
             VramSub.Text = "Driver NVIDIA não respondeu.";
+            VramFootValue.Text = "—";
+            VramFootExtra.Text = "";
+            VramFootSeg.Value = 0;
             PerfVramValue.Text = "—";
             PerfVramSub.Text = "nvidia-smi não encontrado.";
         }
 
         // ---------- Memória ----------
         var mem = SystemInfo.GetMemory();
-        CommitValue.Text = $"{mem.CommitUsedGb:0.0} GB";
-        if (CommitTotal != null) CommitTotal.Text = $"/ {mem.CommitLimitGb:0.0} GB";
         var commitPct = mem.CommitLimitGb <= 0 ? 0 : mem.CommitUsedGb / mem.CommitLimitGb * 100.0;
-        CommitBar.Value = Math.Min(100, commitPct);
-        CommitBar.Foreground = commitPct > 92 ? Bad : commitPct > 80 ? Warn : Accent;
+        var commitPctClamped = Math.Min(100, commitPct);
+        var commitBrush = commitPct > 92 ? Bad : commitPct > 80 ? Warn : Violet;
+        var commitHead = $"{mem.CommitUsedGb:0.0} GB";
+        CommitValue.Text = commitHead;
+        if (CommitTotal != null) CommitTotal.Text = $"/ {mem.CommitLimitGb:0.0} GB";
+        CommitSeg.Value = commitPctClamped;
+        CommitSeg.Fill = commitBrush;
         CommitSub.Text = $"livre {mem.CommitFreeGb:0.0} GB · física {mem.PhysFreeGb:0.0} de {mem.PhysTotalGb:0.0} GB";
+        CommitFootValue.Text = commitHead;
+        CommitFootExtra.Text = $"/ {mem.CommitLimitGb:0.0} GB";
+        CommitFootSeg.Value = commitPctClamped;
+        CommitFootSeg.Fill = commitBrush;
 
         PerfCommitValue.Text = $"{mem.CommitUsedGb:0.00} / {mem.CommitLimitGb:0.00} GB";
-        PerfCommitBar.Value = Math.Min(100, commitPct);
-        PerfCommitBar.Foreground = CommitBar.Foreground;
+        PerfCommitBar.Value = commitPctClamped;
+        PerfCommitBar.Foreground = commitBrush;
         PerfCommitSub.Text = $"Commit livre {mem.CommitFreeGb:0.0} GB · RAM física {mem.PhysFreeGb:0.0} GB livres de {mem.PhysTotalGb:0.0} GB";
 
         var pagefile = SystemInfo.GetPagefile();
@@ -2472,26 +2533,26 @@ private async Task PrepareLauncherUpdateAsync()
         ChkPagefileDot.Fill = pagefileOk ? Good : Warn;
         ChkPagefileText.Text = pagefile.MaxMb > 0
             ? $"{pagefile.InitialMb} / {pagefile.MaxMb} MB"
-            : "gerenciado pelo Windows";
+            : "GERENCIADO PELO WINDOWS";
         ChkPagefileText.Foreground = pagefileOk ? ValueMuted : Warn;
         PerfPagefile.Text = $"Pagefile: {pagefile.Name} · inicial {pagefile.InitialMb} MB · máximo {pagefile.MaxMb} MB";
 
         // ---------- HAGS ----------
         var hags = SystemInfo.HagsEnabled();
         ChkHagsDot.Fill = hags == true ? Good : hags == false ? Warn : Muted;
-        ChkHagsText.Text = hags == true ? "ativo" : hags == false ? "desativado" : "—";
+        ChkHagsText.Text = hags == true ? "ATIVO" : hags == false ? "DESATIVADO" : "—";
         ChkHagsText.Foreground = hags == true ? Accent : hags == false ? Warn : ValueMuted;
 
         // ---------- Runtime / NR ----------
         var hasNr = SystemInfo.NeuralModelInstalled(_cfg.RuntimeRoot);
         ChkNrDot.Fill = hasNr ? Good : Bad;
-        ChkNrText.Text = hasNr ? "instalado" : "ausente";
+        ChkNrText.Text = hasNr ? "INSTALADO" : "AUSENTE";
         ChkNrText.Foreground = hasNr ? ValueMuted : Bad;
 
         var runtimeExe = GameRunner.LaunchExe(_cfg);
         var hasRuntime = runtimeExe != null && File.Exists(runtimeExe);
         ChkRuntimeDot.Fill = hasRuntime ? Good : Bad;
-        ChkRuntimeText.Text = hasRuntime ? (SystemInfo.RuntimeVersion(_cfg.RuntimeRoot) ?? "ok") : "não encontrado";
+        ChkRuntimeText.Text = hasRuntime ? (SystemInfo.RuntimeVersion(_cfg.RuntimeRoot) ?? "OK").ToUpperInvariant() : "NÃO ENCONTRADO";
         ChkRuntimeText.Foreground = hasRuntime ? Accent : Bad;
 
         // ---------- Jogo ----------
@@ -2500,20 +2561,35 @@ private async Task PrepareLauncherUpdateAsync()
 
         var gameExe = _cfg.GameExe;
         ChkGameDot.Fill = gameExe != null ? Good : Bad;
-        ChkGameText.Text = gameExe != null ? "ok" : "não encontrado";
+        ChkGameText.Text = gameExe != null ? "OK" : "NÃO ENCONTRADO";
         ChkGameText.Foreground = gameExe != null ? Good : Bad;
 
         // resumo das verificações (6 itens)
         var okCount = (gpu != null ? 1 : 0) + (hasNr ? 1 : 0) + (hasRuntime ? 1 : 0) +
                       (gameExe != null ? 1 : 0) + (pagefileOk ? 1 : 0) + (hags == true ? 1 : 0);
+        var checkStatus = okCount == 6 ? Good : okCount >= 4 ? Warn : Bad;
+        var checkBadge = okCount == 6 ? "TUDO PRONTO" : okCount >= 4 ? "QUASE PRONTO" : "REVISAR PENDÊNCIAS";
         ChecksSummary.Text = $"{okCount} de 6 OK";
+        ChecksSummary.Foreground = checkStatus;
         ChecksBar.Value = okCount;
-        ChecksBar.Foreground = okCount == 6 ? Good : okCount >= 4 ? Warn : Bad;
-        if (ChecksTime != null) ChecksTime.Text = $"Última verificação · {DateTime.Now:HH:mm}";
+        ChecksBar.Foreground = checkStatus;
+        ChecksRing.Value = okCount;
+        ChecksRingValue.Text = $"{okCount}/6";
+        ChecksRingOk.Text = okCount == 6 ? "OK" : okCount >= 4 ? "!" : "X";
+        ChecksRingOk.Foreground = checkStatus;
+        ChecksRingTitle.Text = okCount == 6 ? "Sistema aprovado" : okCount >= 4 ? "Quase pronto" : "Revisar pendências";
+        ChecksRingDesc.Text = okCount == 6
+            ? "Pagefile, HAGS, DLSS 5, jogo, motor e GPU conferidos."
+            : $"Faltam {6 - okCount} de 6 itens — veja a lista abaixo e o PC Setup.";
+        ChecksRingChip.BorderBrush = TintBrush(checkStatus, 0x52);
+        ChecksRingChip.Background = TintBrush(checkStatus, 0x1A);
+        ChecksRingChipText.Text = checkBadge;
+        ChecksRingChipText.Foreground = checkStatus;
+        if (ChecksTime != null) ChecksTime.Text = $"ÚLTIMA VERIFICAÇÃO · {DateTime.Now:HH:mm}";
         if (ChecksFootStatus != null)
         {
-            ChecksFootStatus.Text = okCount == 6 ? "Tudo pronto" : okCount >= 4 ? "Quase pronto" : "Revisar pendências";
-            ChecksFootStatus.Foreground = okCount == 6 ? Good : okCount >= 4 ? Warn : Bad;
+            ChecksFootStatus.Text = checkBadge;
+            ChecksFootStatus.Foreground = checkStatus;
         }
 
         // ---------- FPS / log ----------
@@ -2529,11 +2605,15 @@ private async Task PrepareLauncherUpdateAsync()
     private void SetGameStatus(bool running)
     {
         GameDot.Fill = running ? Good : Muted;
-        GameChipText.Text = running ? "Jogo em execução" : "Jogo parado";
+        GameChipText.Text = running ? "JOGO EM EXECUÇÃO" : "JOGO PARADO";
         GameValue.Text = running ? "Em execução" : "Parado";
         GameSub.Text = running
             ? "Motor gráfico ativo — o jogo está renderizando pela camada BRLauncher."
             : "Pronto para iniciar pelo BRLauncher.";
+        if (RuntimeSub != null)
+            RuntimeSub.Text = running
+                ? "BRLauncherGame.exe · em execução"
+                : "BRLauncherGame.exe · pronto para jogar";
         PlayLabel.Text = running ? "RODANDO" : "JOGAR";
         UpdateHomeButtonsState();
     }
@@ -3671,33 +3751,39 @@ private async Task PrepareLauncherUpdateAsync()
         _ => Muted
     };
 
+    private static Brush TintBrush(Brush source, byte alpha) =>
+        source is SolidColorBrush s ? new SolidColorBrush(Color.FromArgb(alpha, s.Color.R, s.Color.G, s.Color.B)) : source;
+
     // ============================================================
     //  Helpers
     // ============================================================
-    // Paleta Studio Minimal (espelha Theme\Styles.xaml e Services\ThemeService.cs)
+    // Paleta Neon Vice (espelha Theme\Styles.xaml e Services\ThemeService.cs)
     private static readonly System.Windows.Media.Brush Accent =
-        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x22, 0xD3, 0xEE));
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x00, 0xE5, 0xFF));
 
     private static readonly System.Windows.Media.Brush Good =
-        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x3D, 0xD6, 0x8C));
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x39, 0xFF, 0x88));
 
     private static readonly System.Windows.Media.Brush Warn =
-        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0xB4, 0x54));
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0xD1, 0x66));
 
     private static readonly System.Windows.Media.Brush Bad =
         new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xFF, 0x5D, 0x7E));
 
     private static readonly System.Windows.Media.Brush Muted =
-        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x7D, 0x82, 0x8F));
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x9D, 0x8B, 0xD0));
 
     private static readonly System.Windows.Media.Brush ValueMuted =
-        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x84, 0x89, 0x96));
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xB9, 0xAB, 0xDF));
+
+    private static readonly System.Windows.Media.Brush Violet =
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x9B, 0x7B, 0xFF));
 
     private static readonly System.Windows.Media.Brush ScanProgressBrush =
-        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x22, 0xD3, 0xEE));
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x00, 0xE5, 0xFF));
 
     private static readonly System.Windows.Media.Brush ScanDoneBrush =
-        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x3D, 0xD6, 0x8C));
+        new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x39, 0xFF, 0x88));
 
     private static void SelectTag(ComboBox combo, string? tag)
     {
@@ -3729,17 +3815,17 @@ private async Task PrepareLauncherUpdateAsync()
     }
 
     // ============================================================
-    //  Temas e cores (p?gina Temas)
+    //  Temas e cores (página Temas)
     // ============================================================
     private static readonly string[] ThemePaletteHex =
     [
-        "#22D3EE", "#38BDF8", "#67E8F9", "#8BE9F7", "#3DD68C",
-        "#FFB454", "#FF8A3D", "#FF5D7E", "#FF4FA3", "#9B7BFF",
-        "#4D8DFF", "#00E5FF", "#00C8FF", "#6DEEFF", "#38E0C4",
-        "#22D3EE", "#B8FF3C", "#A6FF3D", "#7CFFB2", "#A8FFD0",
-        "#9CF3FF", "#AFC8FF", "#D8B8FF", "#FFC89A", "#FFB0C0",
-        "#E6FFAD", "#FFD166", "#FFFFFF", "#E8E9ED", "#7D828F",
-        "#14161B", "#101114", "#0C0D10", "#1E2026", "#22252D"
+        "#00E5FF", "#7DF9FF", "#FF2E9A", "#FF8A3D", "#FFD166",
+        "#FFB454", "#FF6B5E", "#FF5D7E", "#FF4FA3", "#9B7BFF",
+        "#39FF88", "#7CE8B8", "#FFB13D", "#E9E1FF", "#DCD0FF",
+        "#B9ABDF", "#9D8BD0", "#8E7BC4", "#38BDF8", "#4D8DFF",
+        "#C9B8FF", "#FFE08A", "#FFE3F1", "#FFE0B0", "#5BE8A4",
+        "#00C8FF", "#FF8CC6", "#FFFFFF", "#F1EBFF", "#CFC2F2",
+        "#1E1246", "#120A2A", "#07040F", "#0A0518", "#3A2670"
     ];
 
     private void BuildThemeUi()
@@ -3801,7 +3887,7 @@ private async Task PrepareLauncherUpdateAsync()
             color = ThemeService.TryParseColor(_cfg.ThemeAccent) ?? ThemeService.Default.Accent;
             hex = ThemeService.ToHex(color);
             name = "Personalizado";
-            desc = "Cor escolhida na paleta ou informada em HEX; mant?m o mesmo layout do launcher.";
+            desc = "Cor escolhida na paleta ou informada em HEX; mantém o mesmo layout do launcher.";
         }
         else
         {
@@ -3834,7 +3920,7 @@ private async Task PrepareLauncherUpdateAsync()
     private static Brush ContrastText(System.Windows.Media.Color c)
     {
         var lum = 0.299 * c.R + 0.587 * c.G + 0.114 * c.B;
-        return new SolidColorBrush(lum > 150 ? System.Windows.Media.Color.FromRgb(0x06, 0x17, 0x1C) : Colors.White);
+        return new SolidColorBrush(lum > 150 ? System.Windows.Media.Color.FromRgb(0x05, 0x18, 0x1D) : Colors.White);
     }
 
     private void ThemeSelectPreset(string id)
@@ -3858,7 +3944,7 @@ private async Task PrepareLauncherUpdateAsync()
         _cfg.ThemeAccent = hex;
         _cfg.Save();
         RefreshThemeUi();
-        ThemeStatus.Text = "Cor personalizada aplicada: " + hex + " (salva para pr?ximas aberturas).";
+        ThemeStatus.Text = "Cor personalizada aplicada: " + hex + " (salva para próximas aberturas).";
         var task = TaskCenter.Begin("Aplicar cor " + hex, "TEMA");
         task.Complete("Cor " + hex + " aplicada ao launcher e salva no config.");
     }
@@ -3868,7 +3954,7 @@ private async Task PrepareLauncherUpdateAsync()
         var color = ThemeService.TryParseColor(ThemeHexBox.Text);
         if (color == null)
         {
-            ThemeStatus.Text = "Cor inv?lida. Use um c?digo HEX como #22D3EE ou 39FF88.";
+            ThemeStatus.Text = "Cor inválida. Use um código HEX como #00E5FF ou 39FF88.";
             ThemeStatus.Foreground = Bad;
             return;
         }
@@ -3882,13 +3968,13 @@ private async Task PrepareLauncherUpdateAsync()
         var color = ThemeService.TryParseColor(ThemeHexBox.Text);
         if (color == null)
         {
-            ThemeStatus.Text = "Cor inv?lida. Use um c?digo HEX como #22D3EE ou 39FF88.";
+            ThemeStatus.Text = "Cor inválida. Use um código HEX como #00E5FF ou 39FF88.";
             ThemeStatus.Foreground = Bad;
             return;
         }
         ThemeStatus.Foreground = Muted;
         SetThemePickPreview(color.Value);
-        ThemeStatus.Text = "Pr?via: " + ThemeService.ToHex(color.Value) + ". Clique em \"Aplicar cor\" para salvar.";
+        ThemeStatus.Text = "Prévia: " + ThemeService.ToHex(color.Value) + ". Clique em \"Aplicar cor\" para salvar.";
     }
 
         private void ThemeOpenPalette_Click(object sender, RoutedEventArgs e)

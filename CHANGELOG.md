@@ -3,6 +3,61 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/);
 o projeto segue versionamento semântico (`MAJOR.MINOR.PATCH`).
 
+## [1.14.0] - 2026-12-31
+
+### Alterado
+- **Nova interface “Vice Command” (Opção H = layout Command Center + pele Neon
+  Vice 2.0), só visual — motor e runtime intactos**:
+  - **Paleta e estilos (`Theme\Styles.xaml`)**: fundo roxo profundo
+    `#0B0518 → #07040F → #05030B` com brilhos radiais magenta/ciano/violeta,
+    scanlines suaves e grade neon no rodapé; ciano `#00E5FF`, magenta `#FF2E9A`,
+    âmbar `#FFD166`, verde `#39FF88`, violeta `#9B7BFF` e secundário `#9D8BD0`.
+    Títulos e números em Orbitron; textos em Segoe UI.
+  - **Barra lateral (206 px)**: marca com corte diagonal, grupos PRINCIPAL /
+    JOGO / SISTEMA em Orbitron, 11 itens com ícones em tiles recortados, item
+    ativo com gradiente magenta → laranja, barra à esquerda e losango ciano;
+    rodapé com Site do launcher e Ajude nosso projeto lado a lado e caixa de
+    status do sistema recortada.
+  - **Barra superior (54 px)**: `//`, título e subtítulo em maiúsculas, pill do
+    jogo, indicador Online, relógio e botões de janela.
+  - **Início**: herói de 176 px com banner, sol retrô, tags, título “VI VICE
+    CITY” em gradiente, chips (DLSS/FG/NR/Filtro) e coluna de ações de 306 px
+    com JOGAR de 50 px, mini botões de 35 px e rodapé de perfil/runtime. Bento
+    com **Desempenho ao vivo** (FPS de 54 px, média/mín/máx, selo de
+    estabilidade, gráfico com escalas e meta de 60 FPS, medidores de VRAM e
+    commit em 14 segmentos), **Escolha seu perfil** (2×3 cartões, selo ATIVO,
+    botões OTIMIZAR RAM / ESCANEAR PC no cabeçalho e faixa MODELO DLSS 5 · NR)
+    e **Verificações** (anel 6/6, 6 linhas e rodapé). Linha inferior de 116 px
+    com VRAM da GPU, Memória (commit), Runtime (chips OVERLAY F9 / F10 AJUSTES)
+    e grade 2×2 do Modelo DLSS 5 · NR.
+  - **Demais páginas**: Gráficos, PC Setup, Runtimes, Mods, Avançado, Logs,
+    Configurações, Volante, Temas e Tarefas foram recoloridas para a paleta
+    Neon Vice; a abertura e os menus Início/Jogar/Carregar shaders seguem o
+    mesmo tema.
+  - **Controles e gráficos**: novos `Controls\CutCornerBorder.cs`,
+    `SegmentedBar.cs` e `RingProgress.cs`; `TelemetryChart` redesenhado (escala
+    máxima/meio/zero, `-60 s`, `agora` e `meta 60 FPS` sem sobreposição);
+    `ProfileQualityChart`, `ProfileMetrics` e `ColorPickerDialog` recoloridos.
+  - **Temas (`Services\ThemeService.cs`)**: tema padrão agora é **Vice Command
+    (padrão)** `#00E5FF` (suave `#7DF9FF`, gradiente até `#FF2E9A`); os 8 presets
+    foram atualizados para a nova paleta. O rosa `PinkBrush` ficou fixo em
+    `#FF2E9A` como cor de identidade e não é mais sobrescrito pelo tema.
+    Temas personalizados salvos continuam valendo. O overlay F9/F10 continua
+    com a mesma estrutura (`bg=#05030f` e destaque do tema/preset); o padrão
+    passa a usar `#00E5FF` como destaque, e `GameRunner.OverlayThemeSpec`
+    permanece intacto.
+- **Autoteste (`--selftest`)**: `inicio` valida JOGAR 306×50 + Atualizar e
+  Carregar shaders 149×35 lado a lado e iguais; `links` confere os dois botões
+  lado a lado abaixo do menu e acima do status; `overlay` compara o destaque
+  com o preset/cor personalizada; `telemetria` valida a curva de prévia, os
+  seis perfis e os novos indicadores.
+
+### Corrigido
+- Modelo dinâmico dos perfis rápidos sem estouro de texto: nome com margem para
+  o selo ATIVO no canto superior direito e faixa `MODELO DLSS 5 · NR` com
+  rótulo acima dos pares de resolução.
+- Versão do launcher e documentação atualizadas para 1.14.0.
+
 ## [1.13.0] - 2026-12-29
 
 ### Alterado

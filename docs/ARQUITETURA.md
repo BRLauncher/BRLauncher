@@ -106,11 +106,12 @@ o perfil recomendado; a página **Gráficos** permite sobrescrever as opções.
 | `RuntimeTweaksService` | `first_person=off`, Kerosene F4/F12, Menyoo `detached_cam_hotkey=NONE`, ReShade `[INPUT] KeyOverlay=36,0,0,0` (HOME), backups |
 | `ProfileMetrics` | Índices estimados de qualidade (0–100) e FPS relativo (Desempenho = 1,00×) dos 6 perfis |
 | `PortWatchLabService` | Padrão do PortWatch Lab (1440p → 4K, RT, sem Frame Generation): checklist, `ApplyStandard` (backup + `settings.ini` + `config.json`), `BuildLabIniText` (`Perfis\07-PortWatch-Lab.ini`), `BuildReport`/`WriteReport` (`Dados\relatorio-portwatch-lab.txt`) e `SelfTest` |
-| `TelemetryChart` / `ProfileQualityChart` (`Controls\`) | Gráficos WPF puros (linha/área de FPS e barras qualidade × FPS) nas cores do launcher |
+| `TelemetryChart` / `ProfileQualityChart` (`Controls\`) | Gráficos WPF puros (linha/área de FPS com escalas e meta, e barras qualidade × FPS) nas cores do launcher |
+| `CutCornerBorder` / `SegmentedBar` / `RingProgress` (`Controls\`) | Controles visuais da interface Vice Command: borda recortada, barra segmentada de VRAM/commit e anel de progresso das verificações |
 | `ModsService` | Lista/ativa/desativa mods, integridade SHA-256 e perfis de mods |
 | `ModsLibraryService` | Importa fontes/prontos, compila com `build.bat`/MSVC e gera `.zip`/manifesto |
 | `GitHubModInstallService*.cs` | Resolve URL GitHub, baixa release/arquivo, valida e instala mods com backup |
-| `ThemeService` / `ColorPickerDialog` | 8 presets (padrão Studio Minimal `#22D3EE`), cor personalizada, `AccentFgBrush` por luminância e especificação do overlay |
+| `ThemeService` / `ColorPickerDialog` | 8 presets (padrão Vice Command `#00E5FF`, com `PinkBrush` fixo `#FF2E9A`), cor personalizada, `AccentFgBrush` por luminância e especificação do overlay |
 | `LogReader` | Tail e parser de FPS/frame time/DLSS/NR/alertas de `%APPDATA%\BRLauncher\logs\launcher.log` |
 | `WheelBridgeService` / `WheelInputService` | Detecção do Wheel Bridge e leitura de rotação/pedais do HORI Force |
 | `LegacyMigrationService` | Migração de `Runtime\VODKA`, `%APPDATA%\app.skuza.vodka` e `%LOCALAPPDATA%\VODKA` |

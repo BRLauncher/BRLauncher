@@ -92,12 +92,12 @@ advisor. Nenhum dado sai do PC.
 ### Gráficos de FPS e de perfis (cores do launcher)
 
 Em **PC Setup → Telemetria** (`MainWindow.xaml`, `Controls\`) há dois gráficos
-desenhados nativamente em WPF, sem bibliotecas externas, na paleta Studio
-Minimal (grafite + ciano elétrico) do launcher:
+desenhados nativamente em WPF, sem bibliotecas externas, na paleta Neon Vice
+2.0 (roxo profundo + ciano e magenta) do launcher:
 
 - **FPS EM TEMPO REAL** (`TelemetryChart`): FPS atual, média, mínimo, máximo e
   frame time + curva ao vivo com janela de 60 s, preenchimento em gradiente
-  ciano, grade, escala automática e linha de meta em 60 FPS;
+  neon, grade, escala máxima/meio/zero e linha de meta em 60 FPS;
 - **QUALIDADE × FPS POR PERFIL** (`ProfileQualityChart` +
   `Services\ProfileMetrics.cs`): barras agrupadas para os 6 perfis rápidos,
   comparando um **índice de qualidade (0–100)** na cor de cada perfil com o
@@ -237,11 +237,19 @@ Checklist completo, fluxo de verificação e solução de problemas em
   Balanceado e Completo), Atualizar e Carregar shaders, cartões de métricas (FPS
   AGORA com sparkline, VRAM DA GPU, MEMÓRIA (COMMIT) e RUNTIME), perfis rápidos
   (grade 2×3 + faixa `MODELO DLSS 5 · NR`) e verificações do sistema.
-- **Interface Studio Minimal (1.13.0)**: barra lateral de 210 px com grupos
-  PRINCIPAL / JOGO / SISTEMA, barra superior com título/subtítulo, pill do jogo,
-  Online e relógio; cartões planos `#14161B` com borda `#22252D`, destaque ciano
-  `#22D3EE`, sucesso `#3DD68C` e fonte Segoe UI Variable (Orbitron só no selo
-  “VI”). Sem brilhos, scanlines, molduras HUD ou inclinação 3D.
+- **Interface Vice Command (1.14.0)**: Opção H (layout Command Center + pele
+  Neon Vice 2.0), só visual — motor e runtime intactos. Fundo roxo profundo
+  `#0B0518 → #05030B` com brilhos magenta/ciano/violeta, scanlines suaves e
+  grade neon; barra lateral de 206 px com marca recortada, grupos PRINCIPAL /
+  JOGO / SISTEMA em Orbitron, 11 itens com ícones em tiles e item ativo em
+  gradiente magenta → laranja, links lado a lado e caixa de status do sistema;
+  barra superior de 54 px com título/subtítulo em maiúsculas, pill do jogo,
+  Online, relógio e botões de janela. Paleta: ciano `#00E5FF`, magenta
+  `#FF2E9A`, âmbar `#FFD166`, verde `#39FF88`, violeta `#9B7BFF` e secundário
+  `#9D8BD0`. A página Início ganhou herói de 176 px, coluna de ações de 306 px,
+  bento de Desempenho ao vivo / Escolha seu perfil / Verificações e linha
+  inferior de quatro cartões (VRAM, Memória commit, Runtime e Modelo DLSS 5 ·
+  NR). As demais páginas foram recoloridas para a mesma paleta.
 - **Gráficos**: resolução, limite de FPS, VSync, tearing, RT, Async Compute,
   DLSS (preset, INT8, MIP bias, workers), consoles Xbox Series S/X e perfis.
 - **PC Setup**: verificações de GPU/VRAM, pagefile, HAGS, perfil de shader
@@ -265,11 +273,12 @@ Checklist completo, fluxo de verificação e solução de problemas em
   tarefas.
 - **Volante HORI Force**: rotação, telemetria e barras de acelerador/freio
   (somente leitura; `WheelBridge.ini` não é alterado).
-- **Temas**: 8 presets de cor (Studio Minimal, Verde, Ciano, Azul, Roxo,
+- **Temas**: 8 presets de cor (Vice Command, Verde, Ciano, Azul, Roxo,
   Laranja, Vermelho e Lima) + cor personalizada (seletor de cor), com
   sincronização do overlay F9/F10 e destaque no launcher. O visual padrão
-  **Studio Minimal** (1.13.0) é plano, em grafite `#101114` + ciano `#22D3EE`;
-  temas personalizados salvos continuam valendo.
+  **Vice Command** (1.14.0) usa roxo profundo `#05030B` com destaque ciano
+  `#00E5FF` e magenta `#FF2E9A`; o `PinkBrush` de identidade fica fixo em
+  `#FF2E9A`, e temas personalizados salvos continuam valendo.
 - **Tarefas**: progresso em tempo real de todas as operações.
 - **Links rápidos**: no rodapé da barra lateral, botões para o site do
   launcher (`br-launcher-boost.base44.app`) e para apoiar o projeto pelo
@@ -435,7 +444,10 @@ BRLauncher/
   Controls\
     TelemetryChart.cs       gráfico de linha/área de FPS (WPF puro, cores do tema)
     ProfileQualityChart.cs  gráfico de barras qualidade × FPS por perfil
-  Theme\Styles.xaml         estilos e tokens da paleta Studio Minimal (grafite + ciano)
+    CutCornerBorder.cs      borda recortada (cantos cortados) da interface
+    SegmentedBar.cs         barra segmentada de VRAM/commit
+    RingProgress.cs         anel de progresso das verificações (6/6)
+  Theme\Styles.xaml         estilos e tokens da paleta Neon Vice 2.0 (roxo + ciano/magenta)
   Assets\                   imagens de fundo/banners e ícone (usados na interface)
   Assets\Referencias\       imagens de referência visual (não compiladas no exe)
   Fonts\                    Orbitron (SIL OFL 1.1) + licença

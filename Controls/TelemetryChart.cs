@@ -6,7 +6,8 @@ namespace Gta6Launcher.Controls;
 
 /// <summary>
 /// Gráfico de linha/área para telemetria ao vivo (FPS). Desenhado direto no DrawingContext,
-/// sem bibliotecas externas, usando as cores do tema (Stroke) e a paleta do BRLauncher.
+/// sem bibliotecas externas, no visual Neon Vice: grade violeta, meta ciano tracejada,
+/// curva magenta → âmbar → dourado e preenchimento em degradê.
 /// </summary>
 public sealed class TelemetryChart : FrameworkElement
 {
@@ -100,16 +101,28 @@ public sealed class TelemetryChart : FrameworkElement
         set => SetValue(EmptyTextProperty, value);
     }
 
-    private static readonly Typeface Mono = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal);
-    private static readonly Brush Muted = Freeze(new SolidColorBrush(Color.FromRgb(0x7D, 0x82, 0x8F)));
-    private static readonly Brush Grid = Freeze(new SolidColorBrush(Color.FromArgb(0x44, 0x22, 0x25, 0x2D)));
-    private static readonly Brush GridSoft = Freeze(new SolidColorBrush(Color.FromArgb(0x22, 0x22, 0x25, 0x2D)));
-    private static readonly Brush Warn = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xB4, 0x54)));
+    private static readonly Typeface Mono = new(new FontFamily("Segoe UI Variable Text, Segoe UI"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal);
+    private static readonly Color MutedColor = Color.FromRgb(0x9D, 0x8B, 0xD0);
+    private static readonly Brush Muted = Freeze(new SolidColorBrush(MutedColor));
+    private static readonly Brush Grid = Freeze(new SolidColorBrush(Color.FromArgb(0x47, 0x8C, 0x64, 0xE6)));
+    private static readonly Brush GridSoft = Freeze(new SolidColorBrush(Color.FromArgb(0x26, 0x8C, 0x64, 0xE6)));
+    private static readonly Brush TargetCyan = Freeze(new SolidColorBrush(Color.FromArgb(0xB3, 0x00, 0xE5, 0xFF)));
+    private static readonly Brush TargetText = Freeze(new SolidColorBrush(Color.FromRgb(0x7D, 0xEB, 0xFF)));
+    private static readonly Brush DotGold = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0xD1, 0x66)));
+    private static readonly Brush DotRing = Freeze(new SolidColorBrush(Color.FromRgb(0x0C, 0x06, 0x20)));
+    private static readonly Brush Magenta = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x2E, 0x9A)));
 
     private static Brush Freeze(Brush b)
     {
         if (b.CanFreeze) b.Freeze();
         return b;
+    }
+
+    private static Color FirstColor(Brush? brush)
+    {
+        if (brush is SolidColorBrush s) return s.Color;
+        if (brush is GradientBrush g && g.GradientStops.Count > 0) return g.GradientStops[0].Color;
+        return Color.FromRgb(0xFF, 0x2E, 0x9A);
     }
 
     protected override void OnRender(DrawingContext dc)
@@ -118,8 +131,8 @@ public sealed class TelemetryChart : FrameworkElement
         var h = ActualHeight;
         if (w <= 2 || h <= 2) return;
 
-        var strokeBrush = Stroke ?? Brushes.Cyan;
-        var color = strokeBrush is SolidColorBrush scb ? scb.Color : Color.FromRgb(0x22, 0xD3, 0xEE);
+        var strokeBrush = Stroke ?? Magenta;
+        var lineColor = FirstColor(strokeBrush);
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         var dpiScale = dpi <= 0 ? 1.0 : dpi;
 
@@ -144,20 +157,23 @@ public sealed class TelemetryChart : FrameworkElement
             double max = MaxValue > 0 ? MaxValue : NiceMax(dataMax);
             if (max <= 0) max = 60;
 
-            // grade horizontal (4 faixas) + verticais suaves (6 colunas)
+            // grade horizontal (3 linhas) + verticais suaves quando há eixo
             if (ShowGrid)
             {
                 var pen = new Pen(Grid, 1);
-                for (int i = 0; i <= 4; i++)
+                for (int i = 1; i <= 3; i++)
                 {
                     var y = Math.Round(plot.Top + plot.Height * i / 4.0) + 0.5;
                     dc.DrawLine(pen, new Point(plot.Left, y), new Point(plot.Right, y));
                 }
-                var vpen = new Pen(GridSoft, 1);
-                for (int i = 0; i <= 6; i++)
+                if (ShowLabels)
                 {
-                    var x = Math.Round(plot.Left + plot.Width * i / 6.0) + 0.5;
-                    dc.DrawLine(vpen, new Point(x, plot.Top), new Point(x, plot.Bottom));
+                    var vpen = new Pen(GridSoft, 1);
+                    for (int i = 0; i <= 6; i++)
+                    {
+                        var x = Math.Round(plot.Left + plot.Width * i / 6.0) + 0.5;
+                        dc.DrawLine(vpen, new Point(x, plot.Top), new Point(x, plot.Bottom));
+                    }
                 }
             }
 
@@ -178,16 +194,16 @@ public sealed class TelemetryChart : FrameworkElement
                 return;
             }
 
-            // linha de referência (ex.: 60 FPS)
+            // linha de referência (ex.: 60 FPS) em ciano tracejado
             if (TargetValue > 0 && TargetValue < max)
             {
                 var ty = plot.Bottom - TargetValue / max * plot.Height;
-                var dash = new Pen(Warn, 1) { DashStyle = new DashStyle(new double[] { 4, 4 }, 0) };
+                var dash = new Pen(TargetCyan, 1) { DashStyle = new DashStyle(new double[] { 4, 4 }, 0) };
                 dc.DrawLine(dash, new Point(plot.Left, ty), new Point(plot.Right, ty));
-                DrawText(dc, Format(TargetValue), new Point(plot.Right - 2, ty - 12), Warn, 8.5, dpiScale, rightAlign: true);
+                if (ShowLabels)
+                    DrawText(dc, $"meta {Format(TargetValue)} FPS", new Point(plot.Right - 2, ty - 12), TargetText, 8.5, dpiScale, rightAlign: true);
             }
 
-            // pontos (mais recente à direita; a janela tem Capacity amostras)
             var capacity = Math.Max(2, Capacity);
             var pts = new Point[count];
             var startSlot = Math.Max(0, capacity - count);
@@ -206,12 +222,12 @@ public sealed class TelemetryChart : FrameworkElement
             var areaGeo = BuildCurve(pts, closed: true, plot.Bottom);
 
             var areaBrush = new LinearGradientBrush(
-                Color.FromArgb(0x66, color.R, color.G, color.B),
-                Color.FromArgb(0x00, color.R, color.G, color.B), 90);
+                Color.FromArgb(0x66, 0xFF, 0xB4, 0x54),
+                Color.FromArgb(0x00, 0xFF, 0x2E, 0x9A), 90);
             areaBrush.Freeze();
             dc.DrawGeometry(areaBrush, null, areaGeo);
 
-            var glow = new Pen(new SolidColorBrush(Color.FromArgb(0x33, color.R, color.G, color.B)), 6)
+            var glow = new Pen(new SolidColorBrush(Color.FromArgb(0x40, lineColor.R, lineColor.G, lineColor.B)), 6)
             {
                 LineJoin = PenLineJoin.Round,
                 StartLineCap = PenLineCap.Round,
@@ -220,7 +236,7 @@ public sealed class TelemetryChart : FrameworkElement
             glow.Freeze();
             dc.DrawGeometry(null, glow, lineGeo);
 
-            var linePen = new Pen(strokeBrush, 2)
+            var linePen = new Pen(strokeBrush, 2.4)
             {
                 LineJoin = PenLineJoin.Round,
                 StartLineCap = PenLineCap.Round,
@@ -231,11 +247,12 @@ public sealed class TelemetryChart : FrameworkElement
             if (ShowLastDot && pts.Length > 0)
             {
                 var last = pts[^1];
-                var halo = new SolidColorBrush(Color.FromArgb(0x44, color.R, color.G, color.B));
+                var halo = new SolidColorBrush(Color.FromArgb(0x55, lineColor.R, lineColor.G, lineColor.B));
                 halo.Freeze();
-                dc.DrawEllipse(halo, null, last, 6.5, 6.5);
-                dc.DrawEllipse(strokeBrush, null, last, 3.2, 3.2);
-                dc.DrawEllipse(Brushes.White, null, last, 1.2, 1.2);
+                dc.DrawEllipse(halo, null, last, 7.0, 7.0);
+                var dotPen = new Pen(DotRing, 2);
+                dotPen.Freeze();
+                dc.DrawEllipse(DotGold, dotPen, last, 3.6, 3.6);
             }
         }
         finally
@@ -261,7 +278,6 @@ public sealed class TelemetryChart : FrameworkElement
 
             if (pts.Length == 1)
             {
-                // um único ponto: pequeno traço horizontal para aparecer na linha
                 g.LineTo(new Point(pts[0].X, pts[0].Y), true, true);
             }
             else if (pts.Length == 2)
